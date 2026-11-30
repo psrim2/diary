@@ -818,8 +818,10 @@ export default function DiaryCanvas({
       });
     }
 
-    if (window.scrollY > 2 || window.scrollX > 2) {
-      window.scrollTo(0, 0);
+    if (!document.body?.classList.contains('is-list-view')) {
+      if (window.scrollY > 2 || window.scrollX > 2) {
+        window.scrollTo(0, 0);
+      }
     }
   }, []);
 
@@ -827,6 +829,11 @@ export default function DiaryCanvas({
     const vv = window.visualViewport;
 
     const updateKeyboardPosition = () => {
+      // 목록 뷰(is-list-view) 활성화 상태에서는 네이티브 window 스크롤을 유지해야 하므로 강제 0 복원하지 않음
+      if (document.body?.classList.contains('is-list-view')) {
+        return;
+      }
+
       // iOS Safari에서 창 스크롤이 발생했을 경우 즉시 0으로 원복하여 상단 바 잘림 및 위치 어긋남 방지
       if (window.scrollY !== 0 || window.scrollX !== 0) {
         window.scrollTo(0, 0);

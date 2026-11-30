@@ -9,15 +9,19 @@ function setupVisualViewport() {
   if (typeof window === 'undefined') return;
 
   const update = () => {
-    // 1) iOS Safari가 input/textarea 포커스 시 window를 강제 스크롤하는 것을 즉시 원복
-    if (window.scrollY !== 0 || window.scrollX !== 0) {
-      window.scrollTo(0, 0);
-    }
-    if (document.body && document.body.scrollTop !== 0) {
-      document.body.scrollTop = 0;
-    }
-    if (document.documentElement && document.documentElement.scrollTop !== 0) {
-      document.documentElement.scrollTop = 0;
+    // 1) 목록 뷰(is-list-view)일 때는 브라우저 네이티브 창 스크롤(사파리 노치 탭 지원)을 허용하므로 강제 0 복원 제외
+    const isListView = document.body && document.body.classList.contains('is-list-view');
+    if (!isListView) {
+      // iOS Safari가 input/textarea 포커스 시 window를 강제 스크롤하는 것을 즉시 원복
+      if (window.scrollY !== 0 || window.scrollX !== 0) {
+        window.scrollTo(0, 0);
+      }
+      if (document.body && document.body.scrollTop !== 0) {
+        document.body.scrollTop = 0;
+      }
+      if (document.documentElement && document.documentElement.scrollTop !== 0) {
+        document.documentElement.scrollTop = 0;
+      }
     }
 
     const vv = window.visualViewport;

@@ -754,11 +754,59 @@ export default function ListView({
   const isUserTouchingRef = useRef(false);
   const touchStartYRef = useRef(0);
 
-  // 상단 상태바 또는 헤더 탭 시 최상단으로 스크롤 이동 (아이폰/갤럭시 제스처 대응)
+  // 모바일 여부 판별 헬퍼
+  const isMobile = () => typeof window !== 'undefined' && window.innerWidth < 1024;
+
+  // 현재 스크롤 위치 (모바일: window.scrollY, 데스크톱: listContainerRef.scrollTop)
+  const getScrollTop = () => {
+    if (isMobile()) {
+      return window.scrollY || document.documentElement.scrollTop || 0;
+    }
+    return listContainerRef.current?.scrollTop || 0;
+  };
+
+  // 통합 스크롤 이동 헬퍼
+  const scrollToPos = (top, behavior = 'smooth') => {
+    const targetTop = Math.max(0, top);
+    if (isMobile()) {
+      window.scrollTo({ top: targetTop, behavior });
+    }
+    if (listContainerRef.current) {
+      listContainerRef.current.scrollTo({ top: targetTop, behavior });
+    }
+  };
+
+  // 모바일에서 목록 뷰 활성화 시 body에 'is-list-view' 클래스를 부여하여 네이티브 Window 스크롤 활성화 (사파리 노치 탭 및 홈화면 PWA 지원)
+  useEffect(() => {
+    if (!isActive) return;
+    document.documentElement.classList.add('is-list-view');
+    document.body.classList.add('is-list-view');
+
+    return () => {
+      document.documentElement.classList.remove('is-list-view');
+      document.body.classList.remove('is-list-view');
+    };
+  }, [isActive]);
+
+  // 모바일 window 스크롤 감지 (플로팅 최상단 스크롤 버튼 노출 여부 관리)
+  useEffect(() => {
+    const handleWindowScroll = () => {
+      if (!isActive) return;
+      if (isMobile()) {
+        const st = window.scrollY || document.documentElement.scrollTop || 0;
+        setShowScrollTopBtn(st > 250);
+      }
+    };
+
+    window.addEventListener('scroll', handleWindowScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleWindowScroll);
+  }, [isActive]);
+
+  // 상단 상태바 또는 외부 이벤트 트리거 시 최상단으로 스크롤 이동
   useEffect(() => {
     const handleScrollToTopEvent = () => {
       if (!isActive) return;
-      listContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToPos(0, 'smooth');
     };
     window.addEventListener('scroll-to-top', handleScrollToTopEvent);
     return () => window.removeEventListener('scroll-to-top', handleScrollToTopEvent);
@@ -804,24 +852,17 @@ export default function ListView({
     if (!isActive || !isReturningFromEditor) return;
 
     isRestoringScrollRef.current = true;
-    const container = listContainerRef.current;
     const restorePos = typeof savedScrollTop === 'number' ? savedScrollTop : 0;
 
-    if (container) {
-      container.scrollTop = restorePos;
-    }
+    scrollToPos(restorePos, 'instant');
 
     // 모바일 렌더링 타이밍 보장을 위해 rAF 및 지연 재적용
     const rafId = requestAnimationFrame(() => {
-      if (listContainerRef.current) {
-        listContainerRef.current.scrollTop = restorePos;
-      }
+      scrollToPos(restorePos, 'instant');
     });
 
     const timer = setTimeout(() => {
-      if (listContainerRef.current) {
-        listContainerRef.current.scrollTop = restorePos;
-      }
+      scrollToPos(restorePos, 'instant');
       onRestoreScrollComplete?.();
       setTimeout(() => {
         isRestoringScrollRef.current = false;
@@ -836,7 +877,13 @@ export default function ListView({
 
   // 컨테이너 내부의 임의 요소(중첩 relative 부모 포함)의 정확한 스크롤 Top 계산 헬퍼
   const getElementScrollTopInContainer = (el, container) => {
-    if (!el || !container) return 0;
+    if (!el) return 0;
+    if (isMobile()) {
+      const elRect = el.getBoundingClientRect();
+      const currentY = window.scrollY || document.documentElement.scrollTop || 0;
+      return elRect.top + currentY;
+    }
+    if (!container) return 0;
     const elRect = el.getBoundingClientRect();
     const containerRect = container.getBoundingClientRect();
     return elRect.top - containerRect.top + container.scrollTop;
@@ -844,13 +891,10 @@ export default function ListView({
 
   // 특정 월로 부드럽게 스크롤 이동 헬퍼
   const scrollToMonthKey = (targetKey, targetYear, targetMonth) => {
-    const c = listContainerRef.current;
-    if (!c) return;
-
     const targetEl = document.getElementById(`month-group-${targetKey}`);
     if (targetEl) {
-      const topPos = getElementScrollTopInContainer(targetEl, c);
-      c.scrollTo({ top: Math.max(0, topPos - 10), behavior: 'smooth' });
+      const topPos = getElementScrollTopInContainer(targetEl, listContainerRef.current);
+      scrollToPos(Math.max(0, topPos - 10), 'smooth');
     } else {
       // 클릭한 달의 일기가 없는 경우: 클릭한 달과 가장 가까운 달 중 일기가 있는 달의 목록으로 이동
       const availableKeys = Object.keys(groupedByMonth);
@@ -868,8 +912,8 @@ export default function ListView({
         });
         const closestEl = document.getElementById(`month-group-${closestKey}`);
         if (closestEl) {
-          const topPos = getElementScrollTopInContainer(closestEl, c);
-          c.scrollTo({ top: Math.max(0, topPos - 10), behavior: 'smooth' });
+          const topPos = getElementScrollTopInContainer(closestEl, listContainerRef.current);
+          scrollToPos(Math.max(0, topPos - 10), 'smooth');
         }
       }
     }
@@ -877,26 +921,23 @@ export default function ListView({
 
   // 오늘 날짜로 부드럽게 스크롤 이동 (오늘 일기가 있으면 해당 카드로, 없으면 이번 달 그룹으로)
   const scrollToToday = () => {
-    const c = listContainerRef.current;
-    if (!c) return;
-
     const now = new Date();
     const todayDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const todayMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-    // 1) 오늘 날짜의 일기 카드가 있는 경우 해당 카드로 직접 스크롤 (정확한 container 상대 좌표)
+    // 1) 오늘 날짜의 일기 카드가 있는 경우 해당 카드로 직접 스크롤
     const todayCardEl = document.getElementById(`diary-card-${todayDateStr}`);
     if (todayCardEl) {
-      const cardTop = getElementScrollTopInContainer(todayCardEl, c);
-      c.scrollTo({ top: Math.max(0, cardTop - 70), behavior: 'smooth' });
+      const cardTop = getElementScrollTopInContainer(todayCardEl, listContainerRef.current);
+      scrollToPos(Math.max(0, cardTop - 70), 'smooth');
       return;
     }
 
     // 2) 오늘 일기가 없으면 이번 달 헤더로 스크롤
     const todayMonthEl = document.getElementById(`month-group-${todayMonthKey}`);
     if (todayMonthEl) {
-      const topPos = getElementScrollTopInContainer(todayMonthEl, c);
-      c.scrollTo({ top: Math.max(0, topPos - 10), behavior: 'smooth' });
+      const topPos = getElementScrollTopInContainer(todayMonthEl, listContainerRef.current);
+      scrollToPos(Math.max(0, topPos - 10), 'smooth');
       return;
     }
 
@@ -916,10 +957,8 @@ export default function ListView({
 
     const timer = setTimeout(() => {
       const c = listContainerRef.current;
-      if (!c) return;
-
       if (listScrollTrigger.type === 'top') {
-        c.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollToPos(0, 'smooth');
       } else if (listScrollTrigger.type === 'today') {
         scrollToToday();
       } else if (listScrollTrigger.type === 'diary') {
@@ -927,8 +966,8 @@ export default function ListView({
         const targetCardEl = document.getElementById(`diary-card-${dateStr}`);
         if (targetCardEl) {
           // getBoundingClientRect 기반의 정확한 절대 위치 계산 (중첩 relative 부모 offset 오류 완벽 해결)
-          const cardTop = getElementScrollTopInContainer(targetCardEl, c);
-          c.scrollTo({ top: Math.max(0, cardTop - 70), behavior: 'smooth' });
+          const cardTop = getElementScrollTopInContainer(targetCardEl, listContainerRef.current);
+          scrollToPos(Math.max(0, cardTop - 70), 'smooth');
         } else {
           const targetMonth = monthIdx + 1;
           const targetKey = `${year}-${String(targetMonth).padStart(2, '0')}`;
@@ -977,9 +1016,7 @@ export default function ListView({
 
   // 다이어리 카드 클릭 시 현재 리스트의 스크롤 위치를 저장한 뒤 에디터로 진입
   const handleSelectCard = (diary) => {
-    if (listContainerRef.current) {
-      onSaveScrollTop?.(listContainerRef.current.scrollTop);
-    }
+    onSaveScrollTop?.(getScrollTop());
     onSelectDiary(diary);
   };
 
@@ -1038,12 +1075,11 @@ export default function ListView({
         setShowScrollTopBtn(currentScroll > 250);
       }}
       style={{
-        WebkitOverflowScrolling: filteredDiaries.length === 0 ? 'auto' : 'touch',
+        WebkitOverflowScrolling: 'touch',
         overscrollBehaviorY: 'auto',
-        touchAction: filteredDiaries.length === 0 ? 'none' : 'pan-y',
       }}
-      className={`flex flex-col h-full bg-[#fafafa] px-4 pb-28 no-scrollbar relative ${
-        filteredDiaries.length === 0 ? 'overflow-y-hidden' : 'overflow-y-auto'
+      className={`flex flex-col h-auto lg:h-full bg-[#fafafa] px-4 pb-28 no-scrollbar relative ${
+        filteredDiaries.length === 0 ? 'overflow-y-hidden' : 'overflow-visible lg:overflow-y-auto'
       }`}
     >
       
@@ -1166,7 +1202,7 @@ export default function ListView({
         type="button"
         onClick={() => {
           triggerHaptic('light');
-          listContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+          scrollToPos(0, 'smooth');
         }}
         className={`floating-scroll-to-top-btn fixed right-[30px] bottom-24 z-40 w-11 h-11 rounded-full bg-white/95 text-stone-800 border border-stone-200/90 shadow-md flex items-center justify-center hover:bg-stone-50 active:scale-95 transition-all duration-300 cursor-pointer select-none ${
           showScrollTopBtn ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-3 pointer-events-none'

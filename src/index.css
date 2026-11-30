@@ -81,6 +81,44 @@ html, body {
   position: relative;
 }
 
+/* 모바일에서 목록 뷰(ListView) 활성화 시: 브라우저 네이티브 Window 스크롤 활성화 (네이버처럼 사파리/홈화면 PWA 노치 탭 최상단 이동 지원) */
+@media (max-width: 1023px) {
+  html.is-list-view {
+    position: static !important;
+    height: auto !important;
+    min-height: 100% !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: auto !important;
+    touch-action: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  body.is-list-view {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    overscroll-behavior-y: auto !important;
+    touch-action: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  body.is-list-view #root {
+    height: auto !important;
+    min-height: 100% !important;
+    overflow: visible !important;
+    position: static !important;
+  }
+}
+
 /* iOS / iPadOS Safari 웹킷 롱프레스 공유/복사 툴팁 및 텍스트 선택 완전 방지 */
 *, *::before, *::after {
   -webkit-touch-callout: none;

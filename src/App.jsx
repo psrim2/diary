@@ -945,22 +945,32 @@ function DiaryMainApp({ onOpenAdmin }) {
     };
   }, [selectedDiary, diaries]);
 
+  const isListView = currentView === 'list';
+
   return (
-    <div className="w-full h-[100dvh] flex flex-col items-center justify-start font-sans text-stone-800 relative p-0 overflow-hidden bg-[#fafafa]">
+    <div className={`w-full ${
+      isListView ? 'h-auto min-h-[100dvh] lg:h-[100dvh] overflow-visible lg:overflow-hidden' : 'h-[100dvh] overflow-hidden'
+    } flex flex-col items-center justify-start font-sans text-stone-800 relative p-0 bg-[#fafafa]`}>
       {/* 
         모바일 & 태블릿 세로(<1024px): 100% 전체화면 핏 (100dvh, 테두리 없음), 단일 화면 전환식 (달력/목록 ↔ 작성창)
         - 다이어리 상세 입력창은 최대 크기(max-w-2xl) 유지 및 가로 중앙 정렬
         태블릿 가로 & PC(>=1024px): 라운드 테두리 없는 전체화면 2분할 뷰 (좌: 캘린더/목록, 우: 다이어리 상세/작성창 동시 노출)
       */}
-      <div className="w-full h-full lg:h-screen flex flex-col lg:flex-row overflow-hidden bg-[#fafafa]">
+      <div className={`w-full ${
+        isListView ? 'h-auto min-h-full lg:h-screen overflow-visible lg:overflow-hidden' : 'h-full lg:h-screen overflow-hidden'
+      } flex flex-col lg:flex-row bg-[#fafafa]`}>
         
         {/* ================================================================ */}
         {/* [좌측 패널] 캘린더 / 목록 (모바일 & 태블릿 세로에서는 editor 모드일 때 숨김, 와이드 대화면은 가변 40vw로 표시) */}
         {/* ================================================================ */}
-        <div className={`h-full flex-col bg-[#fafafa] overflow-hidden ${
+        <div className={`${
+          isListView ? 'h-auto min-h-full lg:h-full overflow-visible lg:overflow-hidden' : 'h-full overflow-hidden'
+        } flex-col bg-[#fafafa] ${
           currentView === 'editor' ? 'hidden lg:flex' : 'flex'
         } w-full lg:w-[40vw] lg:shrink-0 lg:border-r lg:border-stone-200/90`}>
-          <div className="w-full flex-1 flex flex-col h-full overflow-hidden">
+          <div className={`w-full flex-1 flex flex-col ${
+            isListView ? 'h-auto min-h-full lg:h-full overflow-visible lg:overflow-hidden' : 'h-full overflow-hidden'
+          }`}>
             {/* 상단 네비게이션 헤더 */}
             <Header
               currentView={currentView === 'editor' ? (previousView || 'calendar') : currentView}
@@ -985,7 +995,9 @@ function DiaryMainApp({ onOpenAdmin }) {
             />
 
             {/* 메인 뷰: 캘린더 또는 목록 */}
-            <div className="flex-1 overflow-hidden relative">
+            <div className={`flex-1 relative ${
+              isListView ? 'h-auto min-h-full lg:h-full overflow-visible lg:overflow-hidden' : 'overflow-hidden'
+            }`}>
               {(currentView === 'calendar' || (currentView === 'editor' && (previousView || 'calendar') === 'calendar')) && (
                 <CalendarView
                   diaries={diaries}
