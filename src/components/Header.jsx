@@ -57,16 +57,7 @@ export default function Header({
   };
 
   return (
-    <header 
-      onClick={(e) => {
-        // 메뉴 버튼, 인풋, 오늘/탭 버튼 등 인터랙티브 요소 클릭 시에는 최상단 스크롤 방지
-        if (e.target.closest('button, input, a') || isEditing) return;
-        triggerHaptic('light');
-        window.dispatchEvent(new CustomEvent('scroll-to-top'));
-      }}
-      className="px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 bg-[#fafafa] relative cursor-pointer select-none"
-      title="상단 바 탭: 최상단으로 스크롤"
-    >
+    <header className="px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 bg-[#fafafa]">
       {/* 1. 최상단: [맨 왼쪽 3선(☰) 메뉴 버튼] ── [타이틀 (클릭 시 수정)] */}
       <div className="flex items-center justify-between">
         <div className="flex items-center flex-1">

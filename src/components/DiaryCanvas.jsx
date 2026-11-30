@@ -2194,15 +2194,7 @@ export default function DiaryCanvas({
         - 이로써 상단 세로 공간을 최소화함
         ================================================================
       */}
-      <div 
-        onClick={(e) => {
-          if (e.target.closest('button, input')) return;
-          triggerHaptic('light');
-          scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        className="w-full px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 flex lg:hidden items-center justify-between bg-[#fafafa] z-30 relative cursor-pointer select-none"
-        title="상단 바 탭: 최상단으로 스크롤"
-      >
+      <div className="w-full px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 flex lg:hidden items-center justify-between bg-[#fafafa] z-30 relative">
         <div className="flex items-center space-x-2.5">
           <button
             onClick={() => {
