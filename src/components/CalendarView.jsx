@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import YearlyCalendarModal from './YearlyCalendarModal';
+import DatePickerModal from './DatePickerModal';
 import { resolveStickerImage, upgradePresetSvgUrl } from '../utils/canvasLayers';
 import { getKoreanHoliday } from '../utils/holidays';
+import { triggerHaptic } from '../utils/haptics';
 
 const MONTH_NAMES_EN = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -53,6 +55,9 @@ export default function CalendarView({
   // 1년 단위 연력(Yearly Calendar) 모달 열림 상태 & 조회 연도
   const [isYearViewOpen, setIsYearViewOpen] = useState(false);
   const [yearViewYear, setYearViewYear] = useState(() => todayRef.getFullYear());
+
+  // 새 일기 작성 날짜 선택 모달 (목록과 동일)
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
   const handleGoToToday = () => {
     const now = new Date();
@@ -659,6 +664,34 @@ export default function CalendarView({
           onGoToToday={handleGoToToday}
         />
       )}
+
+      {/* 우측 하단 플로팅 새 일기 작성 버튼 (+) 및 날짜 선택 모달 (목록과 동일) */}
+      <button
+        type="button"
+        onTouchStart={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          triggerHaptic('light');
+          setIsDatePickerOpen(true);
+        }}
+        className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-stone-800 active:scale-95 transition-all cursor-pointer select-none"
+        title="새 일기 작성 (날짜 선택)"
+      >
+        <Plus size={28} strokeWidth={2.6} />
+      </button>
+
+      <DatePickerModal
+        isOpen={isDatePickerOpen}
+        onClose={() => setIsDatePickerOpen(false)}
+        onSelectDate={(targetDate) => {
+          if (onNewDiaryForDate) {
+            onNewDiaryForDate(targetDate);
+          }
+        }}
+        existingDates={diaries.map((d) => d.date)}
+        title="새 일기 작성할 날짜 선택"
+      />
     </div>
   );
 }

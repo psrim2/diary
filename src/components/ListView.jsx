@@ -1152,7 +1152,7 @@ export default function ListView({
           triggerHaptic('light');
           setIsDatePickerOpen(true);
         }}
-        className="fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-stone-800 active:scale-95 transition-all cursor-pointer select-none"
+        className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-stone-800 active:scale-95 transition-all cursor-pointer select-none"
         title="새 일기 작성 (날짜 선택)"
       >
         <Plus size={28} strokeWidth={2.6} />

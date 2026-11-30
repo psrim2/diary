@@ -291,3 +291,14 @@
 .admin-asset-item.admin-asset-category-weather {}
 .admin-asset-item.admin-asset-category-anniversary {}
 .admin-asset-item.admin-asset-category-sticker {}
+
+
+/* ==============================================================================
+ * 7. 우측 하단 플로팅 새 일기 작성 (+) 버튼 (.floating-new-diary-btn)
+ *    달력 뷰 및 목록 뷰 하단에 동일하게 노출되는 플로팅 액션 버튼
+ * ============================================================================== */
+
+.floating-new-diary-btn {
+  /* 버튼 위치, 크기, 배경색, 그림자 커스텀 */
+}
+
