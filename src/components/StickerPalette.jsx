@@ -497,14 +497,14 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
                           });
                           onClose();
                         }}
-                        className={`w-full p-2 border border-stone-200/80 rounded-xl hover:border-black hover:shadow-xs bg-white flex flex-col items-center justify-center space-y-1.5 transition active:scale-95 group cursor-pointer relative ${
+                        className={`sticker-palette-item sticker-item-${item.category || selectedCategory || 'sticker'} sticker-category-${item.category || selectedCategory || 'sticker'} ${isGifItem ? 'sticker-type-gif' : 'sticker-type-image'} w-full p-2 border border-stone-200/80 rounded-xl hover:border-black hover:shadow-xs bg-white flex flex-col items-center justify-center space-y-1.5 transition active:scale-95 group cursor-pointer relative ${
                           isDeleteMode && selectedCategory === 'my' ? 'animate-pulse' : ''
                         }`}
                         title={item.name || item.fileName}
                       >
                         {/* 4. GIF 카테고리 따로 분류 없이 스티커에 GIF 뱃지 표시 */}
                         {isGifItem && (
-                          <span className="absolute top-1 right-1 text-[8px] px-1 bg-stone-900/80 text-white rounded font-bold pointer-events-none">
+                          <span className="sticker-gif-badge absolute top-1 right-1 text-[8px] px-1 bg-stone-900/80 text-white rounded font-bold pointer-events-none">
                             GIF
                           </span>
                         )}
@@ -512,9 +512,9 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
                           src={upgradePresetSvgUrl(item.imageUrl)}
                           alt={item.name || item.category}
                           style={{ imageRendering: '-webkit-optimize-contrast' }}
-                          className="w-12 h-12 object-contain group-hover:scale-105 transition-transform select-none pointer-events-none"
+                          className="sticker-palette-img w-12 h-12 object-contain group-hover:scale-105 transition-transform select-none pointer-events-none"
                         />
-                        <span className="text-[10px] text-stone-600 truncate w-full text-center font-medium select-none">
+                        <span className="sticker-palette-label text-[10px] text-stone-600 truncate w-full text-center font-medium select-none">
                           {item.name || item.fileName}
                         </span>
                       </button>

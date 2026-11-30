@@ -1277,7 +1277,7 @@ export default function AdminPage({ onBack }) {
             {filteredPendingAdds.map((item) => (
               <li
                 key={item.tempId}
-                className="admin-asset-item border-2 border-dashed border-black p-3 flex flex-col justify-between bg-stone-50"
+                className={`admin-asset-item admin-asset-category-${item.category || 'sticker'} border-2 border-dashed border-black p-3 flex flex-col justify-between bg-stone-50`}
               >
                 <div>
                   <div className="text-[11px] font-bold mb-1">[추가 예정]</div>
@@ -1340,7 +1340,7 @@ export default function AdminPage({ onBack }) {
               return (
                 <li
                   key={item.id}
-                  className={`admin-asset-item border p-3 flex flex-col justify-between ${
+                  className={`admin-asset-item admin-asset-category-${currentCategory || 'sticker'} border p-3 flex flex-col justify-between ${
                     isMarkedForDelete ? 'opacity-50 bg-red-50 border-red-400' : ''
                   }`}
                 >

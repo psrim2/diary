@@ -558,10 +558,24 @@ export default function CalendarView({
                         onNewDiaryForDate(cell.dateStr);
                       }
                     }}
-                    className="flex flex-col items-center justify-start cursor-pointer transition-transform active:scale-95 group h-full py-0.5"
+                    className={`calendar-day-cell ${
+                      hasDiary ? 'cell-has-diary' : 'cell-no-diary'
+                    } ${
+                      hasDiary
+                        ? isStickerImage
+                          ? 'cell-has-sticker cell-sticker-type-image'
+                          : isShortEmojiOrSymbol
+                          ? 'cell-has-sticker cell-sticker-type-emoji'
+                          : 'cell-no-sticker cell-sticker-type-dot'
+                        : 'cell-no-sticker cell-sticker-type-none'
+                    } ${today ? 'cell-is-today' : ''} ${
+                      cell.dateStr === selectedDate ? 'cell-is-selected' : ''
+                    } ${
+                      holiday ? 'cell-is-holiday' : isSunday ? 'cell-is-sunday' : isSaturday ? 'cell-is-saturday' : 'cell-is-weekday'
+                    } flex flex-col items-center justify-start cursor-pointer transition-transform active:scale-95 group h-full py-0.5`}
                   >
                     {/* 1. 날짜 숫자 컨테이너 - 오늘과 일반 날짜 모두 동일한 높이(w-8 h-8 sm:w-9 sm:h-9)를 보장하여 날짜를 수평 일직선으로 완벽 정렬 */}
-                    <div className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center shrink-0 relative">
+                    <div className="calendar-date-number-wrapper w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center shrink-0 relative">
                       {/* 선택된 날짜 표시: 오늘 표시 원과 동일한 크기의 스트로크(stroke) (모바일 버전에서는 미표시, 2분할 뷰 lg에서만 표시) */}
                       {cell.dateStr === selectedDate && !today && (
                         <div className="hidden lg:block absolute inset-0 rounded-full border-2 border-black pointer-events-none" />
@@ -571,12 +585,12 @@ export default function CalendarView({
                       )}
 
                       {today ? (
-                        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#1e1e1e] text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-xs">
+                        <div className="calendar-date-today-badge w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#1e1e1e] text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-xs">
                           {cell.day}
                         </div>
                       ) : (
                         <span
-                          className={`text-base sm:text-lg font-bold leading-none ${
+                          className={`calendar-date-number text-base sm:text-lg font-bold leading-none ${
                             isHolidayOrWeekend ? 'text-[#ff6b00]' : 'text-black'
                           }`}
                         >
@@ -586,35 +600,35 @@ export default function CalendarView({
                     </div>
 
                     {/* 2. 휴일명 슬롯 (날짜 바로 아래) - 세로 사이즈를 슬림하게 축소(11px)하여 스티커 공간 확보 */}
-                    <div className="w-full h-[11px] sm:h-[12px] flex items-center justify-center shrink-0 overflow-hidden leading-none mb-0.5">
+                    <div className="calendar-holiday-slot w-full h-[11px] sm:h-[12px] flex items-center justify-center shrink-0 overflow-hidden leading-none mb-0.5">
                       {holiday ? (
-                        <span className="text-[8.5px] sm:text-[9px] font-semibold text-[#ff6b00] truncate max-w-full px-0.5 select-none text-center">
+                        <span className="calendar-holiday-text text-[8.5px] sm:text-[9px] font-semibold text-[#ff6b00] truncate max-w-full px-0.5 select-none text-center">
                           {holiday.name}
                         </span>
                       ) : (
-                        <div className="h-[11px] sm:h-[12px]" />
+                        <div className="calendar-holiday-empty h-[11px] sm:h-[12px]" />
                       )}
                     </div>
 
                     {/* 3. 일기 작성 스티커 / dot 슬롯 - 스티커 사이즈 확대(width: 95%, max-width: 48px, height: 48px) */}
-                    <div className="w-full h-[44px] sm:h-[48px] flex items-center justify-center shrink-0 overflow-visible">
+                    <div className={`calendar-sticker-slot ${hasDiary ? (isStickerImage ? 'slot-has-image' : isShortEmojiOrSymbol ? 'slot-has-emoji' : 'slot-has-dot') : 'slot-empty'} w-full h-[44px] sm:h-[48px] flex items-center justify-center shrink-0 overflow-visible`}>
                       {hasDiary ? (
                         isStickerImage ? (
                           <img
                             src={stickerVal}
                             alt=""
                             style={{ width: '95%', maxWidth: '48px', height: '48px', maxHeight: '48px' }}
-                            className="w-[95%] max-w-[48px] h-[48px] max-h-[48px] object-contain select-none pointer-events-none"
+                            className="calendar-sticker-img w-[95%] max-w-[48px] h-[48px] max-h-[48px] object-contain select-none pointer-events-none"
                           />
                         ) : isShortEmojiOrSymbol ? (
-                          <span className="text-2xl sm:text-3xl leading-none filter drop-shadow-2xs select-none">
+                          <span className="calendar-sticker-emoji text-2xl sm:text-3xl leading-none filter drop-shadow-2xs select-none">
                             {stickerVal}
                           </span>
                         ) : (
-                          <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#84cc16] select-none block shadow-2xs" />
+                          <span className="calendar-sticker-dot w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#84cc16] select-none block shadow-2xs" />
                         )
                       ) : (
-                        <div className="w-1 h-1" />
+                        <div className="calendar-sticker-empty w-1 h-1" />
                       )}
                     </div>
                   </div>

@@ -357,13 +357,13 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
 
   return (
     <div 
-      className={`relative rounded-3xl transition-all duration-250 select-none ${
+      className={`diary-item diary-list-card-item ${mood ? 'item-has-sticker' : 'item-no-sticker'} ${isMoodImage ? 'item-sticker-type-image' : mood ? 'item-sticker-type-emoji' : 'item-sticker-type-none'} ${isToday ? 'item-is-today' : ''} ${isSelected ? 'item-is-selected' : ''} relative rounded-3xl transition-all duration-250 select-none ${
         isDeleting ? 'max-h-0 opacity-0 mb-0 py-0 overflow-hidden' : 'mb-4'
       }`}
     >
       {/* [뒷면 삭제 액션: 고정 후 직접 클릭 시에만 삭제] */}
       <div 
-        className="absolute inset-y-0 right-0 w-24 flex items-center justify-center cursor-pointer z-0 pr-2"
+        className="diary-list-card-delete-action absolute inset-y-0 right-0 w-24 flex items-center justify-center cursor-pointer z-0 pr-2"
         onClick={(e) => {
           e.stopPropagation();
           setIsDeleting(true);
@@ -386,7 +386,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           transform: `translateX(${translateX}px)`,
           transition: isSwiping ? 'none' : 'transform 0.22s cubic-bezier(0.25, 1, 0.5, 1)',
         }}
-        className={`relative z-[1] bg-white rounded-3xl p-4 sm:p-5 shadow-xs cursor-pointer touch-pan-y ${
+        className={`diary-list-card-inner relative z-[1] bg-white rounded-3xl p-4 sm:p-5 shadow-xs cursor-pointer touch-pan-y ${
           isSelected
             ? 'border border-stone-200/90 lg:border-2 lg:border-black lg:shadow-sm'
             : 'border border-stone-200/90'
@@ -409,17 +409,17 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
         }}
       >
         {/* 박스 상단 헤더: [15 SUN] ──────── [대표 스티커] */}
-        <div className="flex items-center justify-between pb-3">
-          <div className="flex items-center">
+        <div className="diary-list-card-header flex items-center justify-between pb-3">
+          <div className="diary-list-card-date-wrapper flex items-center">
             <div className="relative inline-flex items-center">
-              <span className="text-xl sm:text-2xl font-black text-black tracking-tight leading-none">
+              <span className="diary-list-card-day-number text-xl sm:text-2xl font-black text-black tracking-tight leading-none">
                 {dayNum}
               </span>
               {isToday && (
-                <span className="absolute -top-0.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-black block select-none pointer-events-none" />
+                <span className="diary-list-card-today-dot absolute -top-0.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-black block select-none pointer-events-none" />
               )}
             </div>
-            <span className="text-xl sm:text-2xl font-black text-black tracking-tight leading-none ml-2">
+            <span className="diary-list-card-day-name text-xl sm:text-2xl font-black text-black tracking-tight leading-none ml-2">
               {dayEn}
             </span>
           </div>
@@ -427,17 +427,17 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
             <img
               src={mood}
               alt=""
-              className="w-9 h-9 object-contain select-none overflow-visible p-0.5"
+              className="diary-list-card-sticker-img w-9 h-9 object-contain select-none overflow-visible p-0.5"
             />
           ) : mood ? (
-            <span className="text-2xl select-none filter drop-shadow-2xs">
+            <span className="diary-list-card-sticker-emoji text-2xl select-none filter drop-shadow-2xs">
               {mood}
             </span>
           ) : null}
         </div>
 
         {/* 박스 본문: 라운드 박스 없이 상단 1px solid #222 구분선 적용 */}
-        <div ref={cardPaperRef} className="w-full border-t border-[#222] pt-2.5 overflow-hidden flex justify-center">
+        <div ref={cardPaperRef} className="diary-list-card-body w-full border-t border-[#222] pt-2.5 overflow-hidden flex justify-center">
           <div
             style={{
               width: `${CANONICAL_WIDTH * previewScale}px`,
@@ -664,55 +664,65 @@ function ThumbnailItem({ diary, onSelect, isSelected }) {
     <div
       id={`diary-card-${diary.date}`}
       onClick={() => onSelect(diary)}
-      className="bg-white border border-stone-200/90 hover:border-stone-400 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-between cursor-pointer active:scale-95 transition-all shadow-2xs hover:shadow-xs aspect-square w-full select-none"
+      className={`diary-item diary-thumbnail-item ${
+        hasSticker ? 'item-has-sticker' : 'item-no-sticker'
+      } ${
+        isStickerImage
+          ? 'item-sticker-type-image'
+          : isShortEmojiOrSymbol
+          ? 'item-sticker-type-emoji'
+          : 'item-sticker-type-dot'
+      } ${isToday ? 'item-is-today' : ''} ${
+        isHolidayOrWeekend ? (holiday ? 'item-is-holiday' : 'item-is-weekend') : 'item-is-weekday'
+      } bg-white border border-stone-200/90 hover:border-stone-400 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-between cursor-pointer active:scale-95 transition-all shadow-2xs hover:shadow-xs aspect-square w-full select-none`}
       title={`${diary.date} 일기 보기`}
     >
       {/* 상단: 날짜 (숫자 + 요일 + 휴일명 슬롯 고정 높이) */}
-      <div className="flex flex-col items-center leading-none mt-0.5 shrink-0">
-        <div className="relative inline-flex items-center">
+      <div className="thumbnail-date-container flex flex-col items-center leading-none mt-0.5 shrink-0">
+        <div className="thumbnail-date-wrapper relative inline-flex items-center">
           <span
-            className={`text-base sm:text-lg font-black tracking-tight ${
+            className={`thumbnail-date-number text-base sm:text-lg font-black tracking-tight ${
               isHolidayOrWeekend ? 'text-[#ff6b00]' : 'text-black'
             }`}
           >
             {dayNum}
           </span>
           {isToday && (
-            <span className="absolute -top-0.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-black block select-none pointer-events-none" />
+            <span className="thumbnail-today-dot absolute -top-0.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-black block select-none pointer-events-none" />
           )}
         </div>
-        <span className="text-[10px] sm:text-[11px] font-bold text-stone-400 mt-0.5 tracking-wider">
+        <span className="thumbnail-day-name text-[10px] sm:text-[11px] font-bold text-stone-400 mt-0.5 tracking-wider">
           {dayEn}
         </span>
         {/* 휴일명 고정 슬롯 (휴일 없어도 동일 높이 유지하여 카드 높이 일치) */}
-        <div className="h-3 sm:h-3.5 flex items-center justify-center mt-0.5 overflow-hidden">
+        <div className="thumbnail-holiday-slot h-3 sm:h-3.5 flex items-center justify-center mt-0.5 overflow-hidden">
           {holiday ? (
-            <span className="text-[8px] sm:text-[9px] font-semibold text-[#ff6b00] truncate max-w-full px-0.5 leading-none">
+            <span className="thumbnail-holiday-name text-[8px] sm:text-[9px] font-semibold text-[#ff6b00] truncate max-w-full px-0.5 leading-none">
               {holiday.name}
             </span>
           ) : (
-            <div className="h-3 sm:h-3.5" />
+            <div className="thumbnail-holiday-empty h-3 sm:h-3.5" />
           )}
         </div>
       </div>
 
       {/* 하단: 날짜 옆 스티커 / 없는 경우 달력과 동일하게 점(dot) 표시 (고정 높이 슬롯: width 90%, 최대 50px) */}
-      <div className="w-full flex-1 min-h-0 flex items-center justify-center my-0.5 overflow-visible">
+      <div className={`thumbnail-sticker-slot ${hasSticker ? (isStickerImage ? 'slot-has-image' : 'slot-has-emoji') : 'slot-has-dot'} w-full flex-1 min-h-0 flex items-center justify-center my-0.5 overflow-visible`}>
         {hasSticker ? (
           isStickerImage ? (
             <img
               src={stickerVal}
               alt=""
               style={{ width: '90%', maxWidth: '50px', height: '50px', maxHeight: '50px' }}
-              className="w-[90%] max-w-[50px] h-[50px] max-h-[50px] object-contain select-none pointer-events-none"
+              className="thumbnail-sticker-img w-[90%] max-w-[50px] h-[50px] max-h-[50px] object-contain select-none pointer-events-none"
             />
           ) : (
-            <span className="text-xl sm:text-2xl leading-none filter drop-shadow-2xs select-none">
+            <span className="thumbnail-sticker-emoji text-xl sm:text-2xl leading-none filter drop-shadow-2xs select-none">
               {stickerVal}
             </span>
           )
         ) : (
-          <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#84cc16] select-none block shadow-2xs" />
+          <span className="thumbnail-sticker-dot w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#84cc16] select-none block shadow-2xs" />
         )}
       </div>
     </div>

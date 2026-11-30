@@ -260,7 +260,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                   transformOrigin: 'center center',
                   transformBox: 'fill-box',
                 }}
-                className="absolute select-none p-0 pointer-events-none"
+                className={`canvas-sticker-item canvas-sticker-category-${sticker.category || (isTape ? 'tape' : isPhoto ? 'photo' : 'sticker')} ${sticker.isGif ? 'canvas-sticker-type-gif' : 'canvas-sticker-type-image'} absolute select-none p-0 pointer-events-none`}
               >
                 {resolvedImg ? (
                   <img
@@ -2312,13 +2312,13 @@ export default function DiaryCanvas({
 
             {/* 우측 대표 날씨/스티커 아이콘 영역 (항상 w-10 h-10 40px 고정 높이를 유지하여 스티커 유무에 따른 헤더 높이 흔들림 방지) + 와이드 전용 버튼 */}
             <div className="flex items-center space-x-2.5 shrink-0">
-              <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
+              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative w-10 h-10 flex items-center justify-center shrink-0`}>
                 {activeWeather ? (
                   !isViewMode ? (
                     <button
                       type="button"
                       onClick={() => setIsWeatherOpen(!isWeatherOpen)}
-                      className="w-10 h-10 bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
+                      className="diary-header-sticker-btn w-10 h-10 bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
                       title="날씨 / 대표 스티커 선택"
                     >
                       {isImageAsset(activeWeather) ? (
@@ -2327,10 +2327,10 @@ export default function DiaryCanvas({
                           alt="대표 아이콘"
                           decoding="sync"
                           style={{ imageRendering: '-webkit-optimize-contrast' }}
-                          className="w-10 h-10 object-contain block select-none overflow-visible p-0.5"
+                          className="diary-header-sticker-img w-10 h-10 object-contain block select-none overflow-visible p-0.5"
                         />
                       ) : (
-                        <span className="text-3xl leading-none select-none">
+                        <span className="diary-header-sticker-emoji text-3xl leading-none select-none">
                           {typeof activeWeather === 'string' || typeof activeWeather === 'number'
                             ? String(activeWeather)
                             : (activeWeather?.icon || activeWeather?.label || '')}
@@ -2345,10 +2345,10 @@ export default function DiaryCanvas({
                         decoding="sync"
                         loading="eager"
                         style={{ imageRendering: '-webkit-optimize-contrast' }}
-                        className="w-10 h-10 object-contain block select-none overflow-visible p-0.5"
+                        className="diary-header-sticker-img w-10 h-10 object-contain block select-none overflow-visible p-0.5"
                       />
                     ) : (
-                      <span className="text-3xl leading-none select-none">
+                      <span className="diary-header-sticker-emoji text-3xl leading-none select-none">
                         {typeof activeWeather === 'string' || typeof activeWeather === 'number'
                           ? String(activeWeather)
                           : (activeWeather?.icon || activeWeather?.label || '')}
@@ -2360,10 +2360,10 @@ export default function DiaryCanvas({
                     <button
                       type="button"
                       onClick={() => setIsWeatherOpen(!isWeatherOpen)}
-                      className="w-10 h-10 bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
+                      className="diary-header-sticker-btn diary-header-sticker-empty w-10 h-10 bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
                       title="날씨 / 대표 스티커 선택"
                     >
-                      <Plus size={24} className="text-black" strokeWidth={2.5} />
+                      <Plus size={24} className="diary-header-sticker-plus text-black" strokeWidth={2.5} />
                     </button>
                   ) : null
                 )}
@@ -2471,7 +2471,7 @@ export default function DiaryCanvas({
                                   setWeather(upgradePresetSvgUrl(item.imageUrl));
                                   setIsWeatherOpen(false);
                                 }}
-                                className={`flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition cursor-pointer ${
+                                className={`rep-sticker-item rep-sticker-category-emotion rep-sticker-type-image flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition cursor-pointer ${
                                   weather === item.imageUrl ? 'bg-stone-200/90 ring-1 ring-black' : ''
                                 }`}
                                 title={item.name || item.fileName}
@@ -2525,7 +2525,7 @@ export default function DiaryCanvas({
                                   setWeather(upgradePresetSvgUrl(item.imageUrl));
                                   setIsWeatherOpen(false);
                                 }}
-                                className={`flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition cursor-pointer ${
+                                className={`rep-sticker-item rep-sticker-category-weather rep-sticker-type-image flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition cursor-pointer ${
                                   weather === item.imageUrl ? 'bg-stone-200/90 ring-1 ring-black' : ''
                                 }`}
                                 title={item.name || item.fileName}
@@ -2579,7 +2579,7 @@ export default function DiaryCanvas({
                                   setWeather(upgradePresetSvgUrl(item.imageUrl));
                                   setIsWeatherOpen(false);
                                 }}
-                                className={`flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition cursor-pointer ${
+                                className={`rep-sticker-item rep-sticker-category-anniversary rep-sticker-type-image flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition cursor-pointer ${
                                   weather === item.imageUrl ? 'bg-stone-200/90 ring-1 ring-black' : ''
                                 }`}
                                 title={item.name || item.fileName}
@@ -2640,7 +2640,7 @@ export default function DiaryCanvas({
                                   setWeather(upgradePresetSvgUrl(item.imageUrl));
                                   setIsWeatherOpen(false);
                                 }}
-                                className={`flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition active:scale-95 group relative cursor-pointer ${
+                                className={`rep-sticker-item rep-sticker-category-${item.category || repStickerSubCategory || 'sticker'} ${isGifItem ? 'rep-sticker-type-gif' : 'rep-sticker-type-image'} flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition active:scale-95 group relative cursor-pointer ${
                                   weather === item.imageUrl ? 'bg-stone-200/90 ring-1 ring-black' : ''
                                 }`}
                                 title={item.name || item.fileName || item.category}
@@ -3097,7 +3097,7 @@ export default function DiaryCanvas({
                 boxShadow: isSelected && !isViewMode ? '0 0 0 1px rgba(0, 0, 0, 0.2)' : 'none',
                 borderRadius: '5px',
               }}
-              className={`absolute select-none touch-none p-0 ${
+              className={`canvas-sticker-item canvas-sticker-category-${sticker.category || (isTape ? 'tape' : isPhoto ? 'photo' : 'sticker')} ${sticker.isGif ? 'canvas-sticker-type-gif' : 'canvas-sticker-type-image'} ${isSelected ? 'sticker-is-selected' : ''} absolute select-none touch-none p-0 ${
                 !isViewMode ? 'cursor-move' : ''
               }`}
             >
