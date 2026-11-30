@@ -696,18 +696,18 @@ function ThumbnailItem({ diary, onSelect, isSelected }) {
         </div>
       </div>
 
-      {/* 하단: 날짜 옆 스티커 / 없는 경우 달력과 동일하게 점(dot) 표시 (고정 높이 슬롯) */}
-      <div className="w-full h-[38px] sm:h-[42px] flex items-center justify-center shrink-0 my-0.5 overflow-visible">
+      {/* 하단: 날짜 옆 스티커 / 없는 경우 달력과 동일하게 점(dot) 표시 (고정 높이 슬롯: width 90%, 최대 66px) */}
+      <div className="w-full flex-1 min-h-0 flex items-center justify-center my-0.5 overflow-visible">
         {hasSticker ? (
           isStickerImage ? (
             <img
               src={stickerVal}
               alt=""
-              style={{ width: '80%', maxWidth: '38px', maxHeight: '38px', height: 'auto' }}
-              className="w-[80%] max-w-[38px] max-h-[38px] h-auto object-contain select-none pointer-events-none"
+              style={{ width: '90%', maxWidth: '66px', height: '66px', maxHeight: '66px' }}
+              className="w-[90%] max-w-[66px] h-[66px] max-h-[66px] object-contain select-none pointer-events-none"
             />
           ) : (
-            <span className="text-xl sm:text-2xl leading-none filter drop-shadow-2xs select-none">
+            <span className="text-2xl sm:text-3xl leading-none filter drop-shadow-2xs select-none">
               {stickerVal}
             </span>
           )
