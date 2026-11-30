@@ -65,6 +65,15 @@ export default function CalendarView({
     setYearViewYear(now.getFullYear());
   };
 
+  // 상단 상태바 또는 헤더 탭 시 이번 달(오늘)로 이동
+  useEffect(() => {
+    const handleScrollToTop = () => {
+      handleGoToToday();
+    };
+    window.addEventListener('scroll-to-top', handleScrollToTop);
+    return () => window.removeEventListener('scroll-to-top', handleScrollToTop);
+  }, []);
+
   // 연력(YearView) 터치 스와이프 및 마우스 드래그로 연도 변경
   const yearTouchStartXRef = useRef(0);
   const yearTouchStartYRef = useRef(0);

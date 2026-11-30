@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, Trash2, X, Plus } from 'lucide-react';
+import { Search, Trash2, X, Plus, ArrowUp } from 'lucide-react';
 import { PAPER_STYLES } from '../constants';
 import { normalizeDiaryLayers, buildStrokeBands, StrokeBandCanvas, CANONICAL_WIDTH, CANONICAL_HEIGHT, resolveStickerImage, isEmojiSticker, upgradePresetSvgUrl } from '../utils/canvasLayers';
 import DatePickerModal from './DatePickerModal';
@@ -749,9 +749,20 @@ export default function ListView({
   const [searchTerm, setSearchTerm] = useState('');
   const [openSwipeCardId, setOpenSwipeCardId] = useState(null);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const [showScrollTopBtn, setShowScrollTopBtn] = useState(false);
   const listContainerRef = useRef(null);
   const isUserTouchingRef = useRef(false);
   const touchStartYRef = useRef(0);
+
+  // 상단 상태바 또는 헤더 탭 시 최상단으로 스크롤 이동 (아이폰/갤럭시 제스처 대응)
+  useEffect(() => {
+    const handleScrollToTopEvent = () => {
+      if (!isActive) return;
+      listContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('scroll-to-top', handleScrollToTopEvent);
+    return () => window.removeEventListener('scroll-to-top', handleScrollToTopEvent);
+  }, [isActive]);
 
   // 검색 필터링 & 최신 날짜순 정렬
   const filteredDiaries = [...diaries]
@@ -907,7 +918,9 @@ export default function ListView({
       const c = listContainerRef.current;
       if (!c) return;
 
-      if (listScrollTrigger.type === 'today') {
+      if (listScrollTrigger.type === 'top') {
+        c.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (listScrollTrigger.type === 'today') {
         scrollToToday();
       } else if (listScrollTrigger.type === 'diary') {
         const { dateStr, year, monthIdx } = listScrollTrigger;
@@ -1015,11 +1028,14 @@ export default function ListView({
           setOpenSwipeCardId(null);
         }
         // 사용자가 터치로 직접 스크롤을 30px 이상 의미있게 내렸을 때 키보드 내림 처리
-        if (isUserTouchingRef.current && e.currentTarget.scrollTop > 30) {
+        const currentScroll = e.currentTarget.scrollTop;
+        if (isUserTouchingRef.current && currentScroll > 30) {
           if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
             document.activeElement.blur();
           }
         }
+        // 갤럭시/원핸드용 플로팅 최상단 스크롤 버튼 표시 여부 갱신 (스크롤 250px 이상 시 노출)
+        setShowScrollTopBtn(currentScroll > 250);
       }}
       style={{
         WebkitOverflowScrolling: filteredDiaries.length === 0 ? 'auto' : 'touch',
@@ -1144,6 +1160,22 @@ export default function ListView({
           </div>
         </div>
       )}
+
+      {/* 2.5. 갤럭시 / 안드로이드 & 원핸드 조작용 플로팅 최상단 스크롤 버튼 (맨 위로 ↑) */}
+      <button
+        type="button"
+        onClick={() => {
+          triggerHaptic('light');
+          listContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        className={`floating-scroll-to-top-btn fixed right-[30px] bottom-24 z-40 w-11 h-11 rounded-full bg-white/95 text-stone-800 border border-stone-200/90 shadow-md flex items-center justify-center hover:bg-stone-50 active:scale-95 transition-all duration-300 cursor-pointer select-none ${
+          showScrollTopBtn ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-3 pointer-events-none'
+        }`}
+        title="맨 위로 스크롤"
+        aria-label="맨 위로 이동"
+      >
+        <ArrowUp size={20} strokeWidth={2.4} />
+      </button>
 
       {/* 3. 우측 하단 플로팅 새 일기 작성 버튼 (+) 및 날짜 선택 모달 */}
       <button

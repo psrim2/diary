@@ -691,6 +691,17 @@ export default function DiaryCanvas({
     return () => ro.disconnect();
   }, []);
 
+  // 상단 상태바 또는 헤더 탭 시 본문 최상단으로 부드럽게 스크롤 이동
+  useEffect(() => {
+    const handleScrollToTop = () => {
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('scroll-to-top', handleScrollToTop);
+    return () => window.removeEventListener('scroll-to-top', handleScrollToTop);
+  }, []);
+
   // 컨텐츠(필기 스트로크, 스티커, 텍스트)의 가장 아래쪽 Y 좌표 계산 (실제 렌더링 픽셀)
   const contentMaxBottomPx = useMemo(() => {
     let maxY = 0;
@@ -2183,7 +2194,15 @@ export default function DiaryCanvas({
         - 이로써 상단 세로 공간을 최소화함
         ================================================================
       */}
-      <div className="w-full px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 flex lg:hidden items-center justify-between bg-[#fafafa] z-30 relative">
+      <div 
+        onClick={(e) => {
+          if (e.target.closest('button, input')) return;
+          triggerHaptic('light');
+          scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        className="w-full px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 flex lg:hidden items-center justify-between bg-[#fafafa] z-30 relative cursor-pointer select-none"
+        title="상단 바 탭: 최상단으로 스크롤"
+      >
         <div className="flex items-center space-x-2.5">
           <button
             onClick={() => {

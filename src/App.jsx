@@ -7,6 +7,7 @@ import AdminPage from './components/AdminPage';
 import YearlyCalendarModal from './components/YearlyCalendarModal';
 import { INITIAL_DIARIES } from './constants';
 import { resolveStickerImage, upgradePresetSvgUrl } from './utils/canvasLayers';
+import { triggerHaptic } from './utils/haptics';
 import {
   loginWithGoogle,
   handleRedirectLoginResult,
@@ -946,6 +947,22 @@ function DiaryMainApp({ onOpenAdmin }) {
 
   return (
     <div className="w-full h-[100dvh] flex flex-col items-center justify-start font-sans text-stone-800 relative p-0 overflow-hidden bg-[#fafafa]">
+      {/* 아이폰 & 갤럭시 상단 상태바(시계/배터리/다이내믹 아일랜드 영역) 탭 시 최상단 자동 스크롤 */}
+      <div
+        className="status-bar-tap-area fixed top-0 left-0 right-0 z-30 h-[calc(env(safe-area-inset-top,24px)+12px)] min-h-[26px] cursor-pointer pointer-events-auto select-none lg:hidden"
+        onClick={(e) => {
+          e.stopPropagation();
+          triggerHaptic('light');
+          window.dispatchEvent(new CustomEvent('scroll-to-top'));
+        }}
+        onTouchStart={(e) => {
+          e.stopPropagation();
+          triggerHaptic('light');
+          window.dispatchEvent(new CustomEvent('scroll-to-top'));
+        }}
+        title="상단 상태바 탭: 최상단으로 스크롤"
+        aria-label="화면 최상단으로 스크롤"
+      />
       {/* 
         모바일 & 태블릿 세로(<1024px): 100% 전체화면 핏 (100dvh, 테두리 없음), 단일 화면 전환식 (달력/목록 ↔ 작성창)
         - 다이어리 상세 입력창은 최대 크기(max-w-2xl) 유지 및 가로 중앙 정렬
