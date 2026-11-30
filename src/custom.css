@@ -1,0 +1,293 @@
+/**
+ * ==============================================================================
+ * Analog Diary App - Custom Stylesheet (작성 및 디자인 운영 관리용 스타일시트)
+ * ==============================================================================
+ * 이 파일에서 아이템 분류별 고유 클래스 명을 통해 디자인 수치, 폰트, 여백, 컬러 등을
+ * 손쉽게 오버라이드하고 커스텀 스타일을 작성할 수 있습니다.
+ */
+
+/* ==============================================================================
+ * 0. 디자인 글로벌 변수 (CSS Variables)
+ *    자주 수정하는 스티커 크기, 대표 컬러 등을 이곳에서 한 번에 조절할 수 있습니다.
+ * ============================================================================== */
+:root {
+  /* [목록 썸네일 그리드] */
+  --thumbnail-sticker-width: 90%;
+  --thumbnail-sticker-max-size: 50px;       /* 썸네일 스티커 최대 너비/높이 */
+  --thumbnail-card-border-radius: 1rem;     /* 썸네일 카드 모서리 둥글기 */
+
+  /* [달력 뷰] */
+  --calendar-sticker-width: 95%;
+  --calendar-sticker-max-size: 48px;        /* 달력 스티커 최대 너비/높이 */
+  --calendar-holiday-font-size: 8.5px;      /* 공휴일/기념일 텍스트 폰트 크기 */
+  --calendar-today-badge-size: 2.25rem;     /* 오늘 표시 블랙 원 크기 */
+
+  /* [공통 포인트 컬러] */
+  --color-holiday: #ff6b00;                 /* 휴일/일요일 오렌지 컬러 */
+  --color-saturday: #000000;                /* 토요일 기본 컬러 */
+  --color-dot-indicator: #84cc16;           /* 작성 완료 초록 도트 컬러 */
+  --color-today-badge: #1e1e1e;             /* 오늘 원형 배경 컬러 */
+}
+
+
+/* ==============================================================================
+ * 1. 목록 탭 - 썸네일 그리드 뷰 (.diary-thumbnail-item)
+ * ============================================================================== */
+
+/* 1-1. 썸네일 카드 컨테이너 */
+.diary-thumbnail-item {
+  /* 카드 기본 스타일 커스텀 */
+}
+
+/* 스티커 유무에 따른 카드 상태 */
+.diary-thumbnail-item.item-has-sticker {
+  /* 스티커가 있는 카드 */
+}
+.diary-thumbnail-item.item-no-sticker {
+  /* 스티커가 없는 카드 (초록색 도트 표시) */
+}
+
+/* 스티커 유형별 상태 */
+.diary-thumbnail-item.item-sticker-type-image {
+  /* 이미지/GIF 에셋 스티커 */
+}
+.diary-thumbnail-item.item-sticker-type-emoji {
+  /* 이모지/텍스트형 스티커 */
+}
+.diary-thumbnail-item.item-sticker-type-dot {
+  /* 도트형 인디케이터 */
+}
+
+/* 날짜 상태별 */
+.diary-thumbnail-item.item-is-today {
+  /* 오늘 날짜 카드 */
+}
+.diary-thumbnail-item.item-is-holiday {
+  /* 공휴일 카드 */
+}
+.diary-thumbnail-item.item-is-weekend {
+  /* 주말 카드 */
+}
+.diary-thumbnail-item.item-is-weekday {
+  /* 평일 카드 */
+}
+
+/* 1-2. 썸네일 상단 날짜 및 휴일명 */
+.thumbnail-date-container {
+  /* 날짜 컨테이너 */
+}
+.thumbnail-date-number {
+  /* 일(day) 숫자 */
+}
+.thumbnail-today-dot {
+  /* 오늘 표시 우측 상단 블랙 점 */
+}
+.thumbnail-day-name {
+  /* 요일 영문명 (SUN, MON...) */
+}
+.thumbnail-holiday-slot {
+  /* 공휴일 텍스트 슬롯 */
+}
+.thumbnail-holiday-name {
+  /* 공휴일 이름 텍스트 */
+  color: var(--color-holiday);
+}
+
+/* 1-3. 썸네일 하단 스티커 영역 */
+.thumbnail-sticker-slot {
+  /* 스티커 컨테이너 슬롯 */
+}
+.thumbnail-sticker-slot.slot-has-image {}
+.thumbnail-sticker-slot.slot-has-emoji {}
+.thumbnail-sticker-slot.slot-has-dot {}
+
+/* 썸네일 스티커 이미지 크기 제어 */
+.thumbnail-sticker-img {
+  width: var(--thumbnail-sticker-width);
+  max-width: var(--thumbnail-sticker-max-size);
+  max-height: var(--thumbnail-sticker-max-size);
+  object-fit: contain;
+}
+
+/* 썸네일 이모지 스티커 */
+.thumbnail-sticker-emoji {
+  /* font-size, line-height 등 */
+}
+
+/* 썸네일 도트 */
+.thumbnail-sticker-dot {
+  background-color: var(--color-dot-indicator);
+}
+
+
+/* ==============================================================================
+ * 2. 목록 탭 - 일반 카드 목록 뷰 (.diary-list-card-item)
+ * ============================================================================== */
+
+/* 2-1. 카드 컨테이너 */
+.diary-list-card-item {
+  /* 목록 카드 외부 컨테이너 */
+}
+.diary-list-card-item.item-has-sticker {}
+.diary-list-card-item.item-no-sticker {}
+.diary-list-card-item.item-is-today {}
+.diary-list-card-item.item-is-selected {}
+
+.diary-list-card-inner {
+  /* 스와이프 가능한 실제 흰색 카드 */
+}
+.diary-list-card-delete-action {
+  /* 뒷면 삭제 버튼 영역 */
+}
+
+/* 2-2. 카드 상단 헤더 & 날짜 & 대표 스티커 */
+.diary-list-card-header {
+  /* 헤더 가로 정렬 영역 */
+}
+.diary-list-card-date-wrapper {}
+.diary-list-card-day-number {}
+.diary-list-card-today-dot {}
+.diary-list-card-day-name {}
+.diary-list-card-sticker-img {
+  /* 목록 카드 내 대표 스티커 이미지 */
+}
+.diary-list-card-sticker-emoji {
+  /* 목록 카드 내 대표 스티커 이모지 */
+}
+
+/* 2-3. 카드 본문 미리보기 */
+.diary-list-card-body {
+  /* 카드 하단 아날로그 속지 미리보기 */
+}
+
+
+/* ==============================================================================
+ * 3. 달력 뷰 (.calendar-day-cell)
+ * ============================================================================== */
+
+/* 3-1. 달력 날짜 셀 */
+.calendar-day-cell {
+  /* 각 날짜 셀 기본 스타일 */
+}
+
+/* 일기 작성 여부 */
+.calendar-day-cell.cell-has-diary {}
+.calendar-day-cell.cell-no-diary {}
+
+/* 스티커 유무 */
+.calendar-day-cell.cell-has-sticker {}
+.calendar-day-cell.cell-no-sticker {}
+
+/* 스티커 유형 */
+.calendar-day-cell.cell-sticker-type-image {}
+.calendar-day-cell.cell-sticker-type-emoji {}
+.calendar-day-cell.cell-sticker-type-dot {}
+.calendar-day-cell.cell-sticker-type-none {}
+
+/* 날짜 상태 */
+.calendar-day-cell.cell-is-today {}
+.calendar-day-cell.cell-is-selected {}
+.calendar-day-cell.cell-is-holiday {}
+.calendar-day-cell.cell-is-sunday {}
+.calendar-day-cell.cell-is-saturday {}
+.calendar-day-cell.cell-is-weekday {}
+
+/* 3-2. 날짜 숫자 영역 */
+.calendar-date-number-wrapper {}
+.calendar-date-number {}
+.calendar-date-today-badge {
+  background-color: var(--color-today-badge);
+}
+
+/* 3-3. 공휴일 텍스트 슬롯 */
+.calendar-holiday-slot {}
+.calendar-holiday-text {
+  font-size: var(--calendar-holiday-font-size);
+  color: var(--color-holiday);
+}
+.calendar-holiday-empty {}
+
+/* 3-4. 달력 스티커 슬롯 */
+.calendar-sticker-slot {}
+.calendar-sticker-slot.slot-has-image {}
+.calendar-sticker-slot.slot-has-emoji {}
+.calendar-sticker-slot.slot-has-dot {}
+.calendar-sticker-slot.slot-empty {}
+
+/* 달력 스티커 이미지 크기 제어 */
+.calendar-sticker-img {
+  width: var(--calendar-sticker-width);
+  max-width: var(--calendar-sticker-max-size);
+  max-height: var(--calendar-sticker-max-size);
+  object-fit: contain;
+}
+
+/* 달력 이모지 */
+.calendar-sticker-emoji {}
+
+/* 달력 도트 */
+.calendar-sticker-dot {
+  background-color: var(--color-dot-indicator);
+}
+
+
+/* ==============================================================================
+ * 4. 스티커 보관함 모달 (.sticker-palette-item)
+ * ============================================================================== */
+
+.sticker-palette-item {
+  /* 보관함 내 개별 스티커 버튼 */
+}
+
+/* 카테고리별 분류 */
+.sticker-palette-item.sticker-category-emotion {}
+.sticker-palette-item.sticker-category-weather {}
+.sticker-palette-item.sticker-category-anniversary {}
+.sticker-palette-item.sticker-category-sticker {}
+.sticker-palette-item.sticker-category-my {}
+
+/* 에셋 유형별 */
+.sticker-palette-item.sticker-type-image {}
+.sticker-palette-item.sticker-type-gif {}
+
+.sticker-palette-img {}
+.sticker-palette-label {}
+.sticker-gif-badge {}
+
+
+/* ==============================================================================
+ * 5. 다이어리 상세 헤더 & 캔버스 레이어
+ * ============================================================================== */
+
+/* 상세 상단 대표 스티커 슬롯 */
+.diary-header-sticker-slot {}
+.diary-header-sticker-btn {}
+.diary-header-sticker-img {}
+.diary-header-sticker-emoji {}
+.diary-header-sticker-plus {}
+
+/* 대표 스티커 선택 팝업 아이템 */
+.rep-sticker-item {}
+.rep-sticker-item.rep-sticker-category-emotion {}
+.rep-sticker-item.rep-sticker-category-weather {}
+.rep-sticker-item.rep-sticker-category-anniversary {}
+
+/* 캔버스 본문 위에 붙은 스티커 객체 */
+.canvas-sticker-item {}
+.canvas-sticker-item.canvas-sticker-category-tape {}
+.canvas-sticker-item.canvas-sticker-category-sticker {}
+.canvas-sticker-item.canvas-sticker-category-photo {}
+.canvas-sticker-item.canvas-sticker-type-gif {}
+.canvas-sticker-item.canvas-sticker-type-image {}
+.canvas-sticker-item.sticker-is-selected {}
+
+
+/* ==============================================================================
+ * 6. 관리자 페이지 에셋 (.admin-asset-item)
+ * ============================================================================== */
+
+.admin-asset-item {}
+.admin-asset-item.admin-asset-category-emotion {}
+.admin-asset-item.admin-asset-category-weather {}
+.admin-asset-item.admin-asset-category-anniversary {}
+.admin-asset-item.admin-asset-category-sticker {}

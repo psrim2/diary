@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
+import './custom.css';
 
 // iOS Safari 및 모바일 브라우저 가상 키보드 & 뷰포트 완벽 동기화
 function setupVisualViewport() {
