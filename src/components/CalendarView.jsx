@@ -585,29 +585,29 @@ export default function CalendarView({
                       )}
                     </div>
 
-                    {/* 2. 휴일명 슬롯 (날짜 바로 아래) - 14px 고정 슬롯으로 휴일이 없는 날도 동일한 간격 유지하여 행 전체 정렬 보장 */}
-                    <div className="w-full h-[14px] sm:h-[15px] flex items-center justify-center shrink-0 overflow-hidden leading-none my-0.5">
+                    {/* 2. 휴일명 슬롯 (날짜 바로 아래) - 세로 사이즈를 슬림하게 축소(11px)하여 스티커 공간 확보 */}
+                    <div className="w-full h-[11px] sm:h-[12px] flex items-center justify-center shrink-0 overflow-hidden leading-none mb-0.5">
                       {holiday ? (
-                        <span className="text-[9px] sm:text-[10px] font-semibold text-[#ff6b00] truncate max-w-full px-0.5 select-none text-center">
+                        <span className="text-[8.5px] sm:text-[9px] font-semibold text-[#ff6b00] truncate max-w-full px-0.5 select-none text-center">
                           {holiday.name}
                         </span>
                       ) : (
-                        <div className="h-[14px] sm:h-[15px]" />
+                        <div className="h-[11px] sm:h-[12px]" />
                       )}
                     </div>
 
-                    {/* 3. 일기 작성 스티커 / dot 슬롯 - 날짜 -> 휴일명 -> 스티커 순으로 배치 */}
-                    <div className="w-full h-[32px] sm:h-[34px] flex items-center justify-center shrink-0 overflow-visible">
+                    {/* 3. 일기 작성 스티커 / dot 슬롯 - 스티커 사이즈 확대(width: 95%, max-width: 48px, height: 48px) */}
+                    <div className="w-full h-[44px] sm:h-[48px] flex items-center justify-center shrink-0 overflow-visible">
                       {hasDiary ? (
                         isStickerImage ? (
                           <img
                             src={stickerVal}
                             alt=""
-                            style={{ width: '80%', maxWidth: '32px', maxHeight: '32px', height: 'auto' }}
-                            className="w-[80%] max-w-[32px] max-h-[32px] h-auto object-contain select-none pointer-events-none"
+                            style={{ width: '95%', maxWidth: '48px', height: '48px', maxHeight: '48px' }}
+                            className="w-[95%] max-w-[48px] h-[48px] max-h-[48px] object-contain select-none pointer-events-none"
                           />
                         ) : isShortEmojiOrSymbol ? (
-                          <span className="text-base sm:text-lg leading-none filter drop-shadow-2xs select-none">
+                          <span className="text-2xl sm:text-3xl leading-none filter drop-shadow-2xs select-none">
                             {stickerVal}
                           </span>
                         ) : (
