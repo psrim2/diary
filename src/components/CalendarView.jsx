@@ -502,7 +502,9 @@ export default function CalendarView({
 
                 const hasDiary = !!cell.diary;
                 const today = isToday(cell.day);
-                const isWeekend = colIdx === 0 || colIdx === 6;
+                const isSunday = colIdx === 0;
+                const isSaturday = colIdx === 6;
+                const isWeekend = isSunday || isSaturday;
                 const holiday = getKoreanHoliday(cell.dateStr);
                 const isHolidayOrWeekend = isWeekend || !!holiday;
 
