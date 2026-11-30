@@ -415,7 +415,7 @@ export default function CalendarView({
 
   return (
     <div 
-      className="flex flex-col h-full bg-[#fafafa] px-6 pb-6 select-none overflow-hidden touch-none"
+      className="flex flex-col h-full bg-[#fafafa] px-6 pb-24 sm:pb-28 lg:pb-6 select-none overflow-hidden touch-none"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -430,7 +430,7 @@ export default function CalendarView({
         [월 헤더]
         ================================================================
       */}
-      <div className="pt-2 pb-1 shrink-0">
+      <div className="pt-1.5 pb-0.5 sm:pt-2 sm:pb-1 shrink-0">
         <div className="flex items-end justify-between">
           <div className="text-5xl sm:text-6xl font-black text-black leading-none tracking-tight">
             {month + 1}
@@ -462,14 +462,14 @@ export default function CalendarView({
         </div>
 
         {/* 상단 블랙 가로 구분선 */}
-        <div className="w-full h-[1.5px] bg-black mt-3" />
+        <div className="w-full h-[1.5px] bg-black mt-2 sm:mt-2.5" />
 
-        {/* 요일 헤더: S(오렌지)  M  T  W  T  F  S(오렌지) */}
-        <div className="grid grid-cols-7 gap-1 pt-3 pb-2 text-center border-b border-black/80">
+        {/* 요일 헤더: S(오렌지)  M  T  W  T  F  S(오렌지) - 세로 폭 슬림하게 최적화 */}
+        <div className="calendar-weekday-header grid grid-cols-7 gap-1 pt-1.5 pb-1 sm:pt-2 sm:pb-1.5 text-center border-b border-black/80">
           {daysOfWeek.map((day, idx) => (
             <div
               key={idx}
-              className={`text-sm sm:text-base font-bold ${
+              className={`calendar-weekday-item text-xs sm:text-sm font-bold ${
                 idx === 0 || idx === 6 ? 'text-[#ff6b00]' : 'text-black'
               }`}
             >
@@ -485,7 +485,7 @@ export default function CalendarView({
         ================================================================
       */}
       <div 
-        className="flex-1 flex flex-col justify-between py-2 sm:py-3 cursor-grab active:cursor-grabbing relative overflow-hidden"
+        className="flex-1 flex flex-col justify-between pt-1 pb-1 sm:pt-2 sm:pb-2 cursor-grab active:cursor-grabbing relative overflow-hidden"
       >
         <div 
           className={`flex-1 flex flex-col justify-between ${animClass}`}
