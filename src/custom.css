@@ -299,6 +299,10 @@
 .canvas-sticker-item.canvas-sticker-type-image {}
 .canvas-sticker-item.sticker-is-selected {}
 
+/* 글쓰기 텍스트 박스 이동/크기조절 변형 핸들 */
+.text-box-move-handle {}
+.text-box-resize-handle {}
+
 
 /* ==============================================================================
  * 6. 관리자 페이지 에셋 (.admin-asset-item)

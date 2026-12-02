@@ -133,14 +133,16 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
     <div className="w-full h-full flex flex-col bg-[#fafafa] select-none pointer-events-none">
       {/* 날짜 헤더 */}
       <div className="w-full px-6 pt-1 lg:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 shrink-0">
-        <div className="text-base sm:text-lg font-black text-black leading-tight tracking-tight">
-          {yearNum}
-        </div>
-        <div className="flex items-center justify-between mt-1">
-          <div className="text-2xl sm:text-3xl font-black text-black tracking-tight leading-none">
-            {monthNum}.{dayNum} {dayEn}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col">
+            <div className="text-[20px] font-black text-black leading-tight tracking-tight">
+              {yearNum}
+            </div>
+            <div className="text-[34px] font-black text-black tracking-tight leading-none mt-1">
+              {monthNum}.{dayNum} {dayEn}
+            </div>
           </div>
-          <div className="w-10 h-10 flex items-center justify-center shrink-0">
+          <div className="w-[62px] h-[62px] flex items-center justify-center shrink-0">
             {weather ? (
               isImageAsset(weather) ? (
                 <img
@@ -149,10 +151,10 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                   decoding="sync"
                   loading="eager"
                   style={{ imageRendering: '-webkit-optimize-contrast' }}
-                  className="w-10 h-10 object-contain block p-0.5 select-none"
+                  className="w-[62px] h-[62px] object-contain block p-0.5 select-none"
                 />
               ) : (
-                <span className="text-3xl leading-none select-none">
+                <span className="text-5xl leading-none select-none">
                   {typeof weather === 'string' ? weather : weather?.icon || ''}
                 </span>
               )
@@ -162,8 +164,8 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
         <div className="w-full h-[1.5px] bg-black mt-3 sm:mt-4" />
       </div>
 
-      {/* 속지 컨텐츠 */}
-      <div className="flex-1 w-full overflow-hidden px-3.5 sm:px-6 relative">
+      {/* 속지 컨텐츠 (상단 블랙 라인과 좌우 정렬 일치) */}
+      <div className="flex-1 w-full overflow-hidden px-6 relative">
         <div 
           style={{ minHeight: '100%', height: '100%' }}
           className={`w-full relative isolate ${paperClass}`}
@@ -2186,7 +2188,7 @@ export default function DiaryCanvas({
           >
             <ArrowLeft size={22} strokeWidth={2.5} />
           </button>
-          <span className="text-sm font-semibold text-stone-400 tracking-tight">
+          <span className="text-[10px] font-semibold text-stone-400 tracking-tight">
             {diaryName || 'Diary'}
           </span>
         </div>
@@ -2279,16 +2281,11 @@ export default function DiaryCanvas({
           ================================================================
         */}
         <div className="w-full px-6 pt-1 lg:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 shrink-0">
-          {/* 1) 연도 (상단) */}
-          <div className="text-base sm:text-lg font-black text-black leading-tight tracking-tight">
-            {yearNum}
-          </div>
-
-          {/* 2) 날짜 행 + 우측 플러스/스티커/체크 버튼 (년도를 제외한 날짜와 세로 중앙 정렬) */}
-          <div className="flex items-center justify-between mt-1">
-            {/* 날짜 텍스트 (탭하면 날짜 변경 - 이미 작성된 날짜는 선택 불가) */}
+          {/* 연도 + 날짜(좌측 스택) + 우측 대표 스티커(확대) & 와이드 버튼 */}
+          <div className="flex items-center justify-between gap-3">
+            {/* 날짜 블록 (탭하면 날짜 변경 - 이미 작성된 날짜는 선택 불가) */}
             <div 
-              className={`relative ${!isViewMode ? 'cursor-pointer group' : 'cursor-default'}`} 
+              className={`relative flex flex-col ${!isViewMode ? 'cursor-pointer group' : 'cursor-default'}`} 
               title={!isViewMode ? "날짜 변경" : undefined}
               onClick={() => {
                 if (!isViewMode) {
@@ -2296,20 +2293,25 @@ export default function DiaryCanvas({
                 }
               }}
             >
-              <div className={`text-2xl sm:text-3xl font-black text-black tracking-tight leading-none ${!isViewMode ? 'group-hover:opacity-75' : ''} transition-opacity`}>
+              {/* 1) 연도 (20px) */}
+              <div className="text-[20px] font-black text-black leading-tight tracking-tight">
+                {yearNum}
+              </div>
+              {/* 2) 월.일 요일 (34px) */}
+              <div className={`text-[34px] font-black text-black tracking-tight leading-none mt-1 ${!isViewMode ? 'group-hover:opacity-75' : ''} transition-opacity`}>
                 {monthNum}.{dayNum} {dayEn}
               </div>
             </div>
 
-            {/* 우측 대표 날씨/스티커 아이콘 영역 (항상 w-10 h-10 40px 고정 높이를 유지하여 스티커 유무에 따른 헤더 높이 흔들림 방지) + 와이드 전용 버튼 */}
+            {/* 우측 대표 날씨/스티커 아이콘 영역 (연도+날짜 높이에 맞춘 62px 고정) + 와이드 전용 버튼 */}
             <div className="flex items-center space-x-2.5 shrink-0">
-              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative w-10 h-10 flex items-center justify-center shrink-0`}>
+              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative w-[62px] h-[62px] flex items-center justify-center shrink-0`}>
                 {activeWeather ? (
                   !isViewMode ? (
                     <button
                       type="button"
                       onClick={() => setIsWeatherOpen(!isWeatherOpen)}
-                      className="diary-header-sticker-btn w-10 h-10 bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
+                      className="diary-header-sticker-btn w-[62px] h-[62px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
                       title="날씨 / 대표 스티커 선택"
                     >
                       {isImageAsset(activeWeather) ? (
@@ -2318,10 +2320,10 @@ export default function DiaryCanvas({
                           alt="대표 아이콘"
                           decoding="sync"
                           style={{ imageRendering: '-webkit-optimize-contrast' }}
-                          className="diary-header-sticker-img w-10 h-10 object-contain block select-none overflow-visible p-0.5"
+                          className="diary-header-sticker-img w-[62px] h-[62px] object-contain block select-none overflow-visible p-0.5"
                         />
                       ) : (
-                        <span className="diary-header-sticker-emoji text-3xl leading-none select-none">
+                        <span className="diary-header-sticker-emoji text-5xl leading-none select-none">
                           {typeof activeWeather === 'string' || typeof activeWeather === 'number'
                             ? String(activeWeather)
                             : (activeWeather?.icon || activeWeather?.label || '')}
@@ -2336,10 +2338,10 @@ export default function DiaryCanvas({
                         decoding="sync"
                         loading="eager"
                         style={{ imageRendering: '-webkit-optimize-contrast' }}
-                        className="diary-header-sticker-img w-10 h-10 object-contain block select-none overflow-visible p-0.5"
+                        className="diary-header-sticker-img w-[62px] h-[62px] object-contain block select-none overflow-visible p-0.5"
                       />
                     ) : (
-                      <span className="diary-header-sticker-emoji text-3xl leading-none select-none">
+                      <span className="diary-header-sticker-emoji text-5xl leading-none select-none">
                         {typeof activeWeather === 'string' || typeof activeWeather === 'number'
                           ? String(activeWeather)
                           : (activeWeather?.icon || activeWeather?.label || '')}
@@ -2351,10 +2353,10 @@ export default function DiaryCanvas({
                     <button
                       type="button"
                       onClick={() => setIsWeatherOpen(!isWeatherOpen)}
-                      className="diary-header-sticker-btn diary-header-sticker-empty w-10 h-10 bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
+                      className="diary-header-sticker-btn diary-header-sticker-empty w-[62px] h-[62px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
                       title="날씨 / 대표 스티커 선택"
                     >
-                      <Plus size={24} className="diary-header-sticker-plus text-black" strokeWidth={2.5} />
+                      <Plus size={30} className="diary-header-sticker-plus text-black" strokeWidth={2.5} />
                     </button>
                   ) : null
                 )}
@@ -2466,7 +2468,7 @@ export default function DiaryCanvas({
           userSelect: 'none',
           WebkitUserSelect: 'none',
         }}
-        className={`flex-1 w-full overflow-x-hidden no-scrollbar px-3.5 sm:px-6 relative select-none ${
+        className={`flex-1 w-full overflow-x-hidden no-scrollbar px-6 relative select-none ${
           isViewMode && !isContentOverflowing ? 'overflow-y-hidden' : 'overflow-y-auto'
         }`}
       >
@@ -2649,26 +2651,26 @@ export default function DiaryCanvas({
               {/* 선택 시 상단 미니멀 이동 바 및 우측 세로 핸들 (배경/원형버튼 제거, 미니멀 디자인) */}
               {isSelected && !isViewMode && (
                 <>
-                  {/* 상단 중앙: 슬림한 미니 이동 드래그 바 (모바일 터치 편의성을 위해 터치 영역은 넉넉하게 확보) */}
+                  {/* 상단 중앙: 흰색 배경 + 검은 테두리 둥근네모 이동 드래그 바 */}
                   <div
                     onPointerDown={(e) => handleItemDragStart(e, 'text', block.id, block.x, block.y)}
                     onTouchStart={(e) => handleItemDragStart(e, 'text', block.id, block.x, block.y)}
                     style={{ transform: `translateX(-50%) scale(${invScale})`, touchAction: 'none' }}
-                    className="absolute -top-3 left-1/2 w-12 h-6 flex items-center justify-center cursor-move z-30 touch-none group select-none"
+                    className="text-box-move-handle absolute -top-3 left-1/2 w-14 h-6 flex items-center justify-center cursor-move z-30 touch-none group select-none"
                     title="드래그하여 이동"
                   >
-                    <div className="w-8 h-1.5 rounded-full bg-black/25 group-hover:bg-black/60 transition-colors" />
+                    <div className="w-11 h-2 rounded-full bg-white border-[1.5px] border-black group-hover:scale-105 transition-transform shadow-2xs" />
                   </div>
 
-                  {/* 우측 중앙: 세로로 긴 타입의 가로 너비 조절 핸들 (줄바꿈 변경, 정확한 세로 중앙정렬) */}
+                  {/* 우측 중앙: 흰색 배경 + 검은 테두리 둥근네모 가로 너비 조절 핸들 */}
                   <div
                     onPointerDown={(e) => handleTransformStart(e, 'width', 'text', block)}
                     onTouchStart={(e) => handleTransformStart(e, 'width', 'text', block)}
                     style={{ transform: `translateY(-50%) scale(${invScale})`, touchAction: 'none' }}
-                    className="absolute -right-2 top-1/2 w-4 h-8 flex items-center justify-center cursor-ew-resize z-30 touch-none group select-none"
+                    className="text-box-resize-handle absolute -right-3 top-1/2 w-6 h-14 flex items-center justify-center cursor-ew-resize z-30 touch-none group select-none"
                     title="드래그하여 가로 너비 조절 (줄바꿈 변경)"
                   >
-                    <div className="w-1.5 h-5 sm:h-6 rounded-full bg-stone-400/80 group-hover:bg-stone-700 transition-colors shadow-2xs" />
+                    <div className="w-2 h-11 rounded-full bg-white border-[1.5px] border-black group-hover:scale-105 transition-transform shadow-2xs" />
                   </div>
                 </>
               )}
