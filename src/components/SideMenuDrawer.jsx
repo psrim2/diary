@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   LogOut,
@@ -10,27 +11,58 @@ import {
   User,
   Shield,
   ChevronRight,
+  Edit3,
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 import { ADMIN_EMAIL } from '../firebase';
+
+// 화면 한 줄 표기를 위한 시각적 문자 길이 계산 (한글/전각 1.5, 영문/숫자/공백 1)
+const MAX_DIARY_NAME_CHARS = 18;
+const MAX_DIARY_NAME_VISUAL = 18;
+
+function getVisualLength(str) {
+  let len = 0;
+  for (const ch of String(str || '')) {
+    // 한글, 한자, 전각 문자, 이모지 등은 1.5배 폭으로 계산
+    if (/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u3000-\u9FFF\uFF00-\uFFEF]/.test(ch)) {
+      len += 1.5;
+    } else {
+      len += 1;
+    }
+  }
+  return len;
+}
 
 export default function SideMenuDrawer({
   isOpen,
   onClose,
   user,
   diaryName,
+  onChangeDiaryName,
   onLogin,
   onLogout,
   onOpenAdmin,
 }) {
   const [isVersionModalOpen, setIsVersionModalOpen] = useState(false);
+  const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
+  const [tempDiaryName, setTempDiaryName] = useState(diaryName || '');
   const [toastMessage, setToastMessage] = useState(null);
+  const renameInputRef = useRef(null);
 
-  // ESC 키로 드로어 닫기
+  useEffect(() => {
+    if (isRenameModalOpen && renameInputRef.current) {
+      renameInputRef.current.focus();
+      renameInputRef.current.select();
+    }
+  }, [isRenameModalOpen]);
+
+  // ESC 키로 드로어/모달 닫기
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
-        if (isVersionModalOpen) {
+        if (isRenameModalOpen) {
+          setIsRenameModalOpen(false);
+        } else if (isVersionModalOpen) {
           setIsVersionModalOpen(false);
         } else {
           onClose();
@@ -39,7 +71,7 @@ export default function SideMenuDrawer({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isVersionModalOpen, onClose]);
+  }, [isOpen, isVersionModalOpen, isRenameModalOpen, onClose]);
 
   // 토스트 메시지 2.5초 후 자동 숨김
   useEffect(() => {
@@ -210,6 +242,33 @@ export default function SideMenuDrawer({
               </div>
             )}
 
+            {/* 1.5. 설정 분류 (다이어리명 변경) */}
+            <div className="space-y-1">
+              <div className="text-[10px] font-bold text-stone-400 px-2 pb-1">설정</div>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setTempDiaryName(diaryName || '');
+                  setIsRenameModalOpen(true);
+                }}
+                className="side-menu-rename-btn w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-stone-100 transition active:scale-98 text-left text-stone-700 group cursor-pointer"
+              >
+                <div className="flex items-center space-x-3 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-stone-100 group-hover:bg-stone-200/80 text-stone-600 flex items-center justify-center transition shrink-0">
+                    <Edit3 size={16} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold">다이어리명 변경</div>
+                    <div className="text-[10px] text-stone-400 truncate max-w-[165px]">
+                      {diaryName || 'My Analog Diary'}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={14} className="text-stone-300 group-hover:text-stone-500 shrink-0" />
+              </button>
+            </div>
+
             {/* 2. 핵심 요청 3가지 메뉴 (로그아웃 / 앱 버전 보기 / 앱 공유) */}
             <div className="space-y-1">
               <div className="text-[10px] font-bold text-stone-400 px-2 pb-1">계정 및 앱 관리</div>
@@ -342,9 +401,99 @@ export default function SideMenuDrawer({
         </div>
       </div>
 
+      {/* 2.5. 다이어리명 변경 팝업 모달 */}
+      {isRenameModalOpen && (() => {
+        const trimmedName = tempDiaryName.trim();
+        const visualLen = getVisualLength(tempDiaryName);
+        const isTooLong = visualLen > MAX_DIARY_NAME_VISUAL;
+        const canSave = trimmedName.length > 0 && !isTooLong;
+
+        const handleSubmitRename = (e) => {
+          e?.preventDefault();
+          if (!canSave) return;
+          triggerHaptic('light');
+          onChangeDiaryName?.(trimmedName);
+          setIsRenameModalOpen(false);
+          showToast('다이어리명이 변경되었습니다!');
+        };
+
+        return createPortal(
+          <div
+            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/45 backdrop-blur-xs p-4 animate-fadeIn"
+            onClick={() => setIsRenameModalOpen(false)}
+          >
+            <form
+              onSubmit={handleSubmitRename}
+              onClick={(e) => e.stopPropagation()}
+              className="diary-rename-modal bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-stone-200 p-6 flex flex-col animate-scaleUp"
+            >
+              <h3 className="text-base sm:text-lg font-black text-black tracking-tight text-center">
+                다이어리명 변경
+              </h3>
+              <p className="text-[11px] sm:text-xs text-stone-500 mt-1.5 text-center leading-relaxed">
+                화면에 한 줄로 깔끔하게 표기되도록
+                <br />
+                <span className="font-semibold text-stone-700">한글 12자 · 영문 18자 이내</span>로 입력해 주세요.
+              </p>
+
+              <div className="mt-4">
+                <input
+                  ref={renameInputRef}
+                  type="text"
+                  value={tempDiaryName}
+                  onChange={(e) => setTempDiaryName(e.target.value)}
+                  maxLength={MAX_DIARY_NAME_CHARS}
+                  placeholder="다이어리 이름을 입력하세요"
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-bold text-stone-900 bg-stone-50 focus:bg-white focus:outline-none transition ${
+                    isTooLong
+                      ? 'border-orange-400 focus:ring-2 focus:ring-orange-200'
+                      : 'border-stone-200 focus:border-black focus:ring-2 focus:ring-black/10'
+                  }`}
+                />
+                <div className="flex items-center justify-between mt-1.5 px-1">
+                  <span className={`text-[10px] font-medium ${isTooLong ? 'text-orange-600' : 'text-stone-400'}`}>
+                    {isTooLong
+                      ? '한 줄 표기 길이를 초과했어요. 조금 줄여주세요.'
+                      : '한 줄 표기 기준: 한글 최대 12자 / 영문 최대 18자'}
+                  </span>
+                  <span className={`text-[10px] font-bold shrink-0 ml-2 ${isTooLong ? 'text-orange-600' : 'text-stone-400'}`}>
+                    {tempDiaryName.length}/{MAX_DIARY_NAME_CHARS}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2.5 w-full mt-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setIsRenameModalOpen(false);
+                  }}
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs font-bold transition cursor-pointer"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  disabled={!canSave}
+                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition shadow-xs ${
+                    canSave
+                      ? 'bg-black hover:bg-stone-800 active:scale-95 text-white cursor-pointer'
+                      : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                  }`}
+                >
+                  변경하기
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        );
+      })()}
+
       {/* 3. 앱 버전 정보 상세 모달 */}
-      {isVersionModalOpen && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/40 backdrop-blur-2xs p-4 animate-fadeIn">
+      {isVersionModalOpen && createPortal(
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fadeIn">
           <div className="bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-stone-200 p-6 flex flex-col items-center text-center animate-scaleUp">
             <div className="w-12 h-12 rounded-2xl bg-stone-100 border border-stone-200 flex items-center justify-center text-2xl mb-3 shadow-2xs">
               📓
@@ -393,15 +542,17 @@ export default function SideMenuDrawer({
               확인
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 4. 플로팅 토스트 알림 (공유 링크 복사 등) */}
-      {toastMessage && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-70 bg-stone-900/95 text-white text-xs font-medium py-2 px-4 rounded-full shadow-lg backdrop-blur-xs animate-fadeIn flex items-center space-x-2 pointer-events-none">
+      {toastMessage && createPortal(
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[120] bg-stone-900/95 text-white text-xs font-medium py-2 px-4 rounded-full shadow-lg backdrop-blur-xs animate-fadeIn flex items-center space-x-2 pointer-events-none">
           <Check size={14} className="text-emerald-400 shrink-0" strokeWidth={2.5} />
           <span>{toastMessage}</span>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

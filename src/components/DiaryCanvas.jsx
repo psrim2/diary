@@ -132,8 +132,8 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
   return (
     <div className="w-full h-full flex flex-col bg-[#fafafa] select-none pointer-events-none">
       {/* 날짜 헤더 */}
-      <div className="w-full px-6 pt-1 lg:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 shrink-0 relative z-20">
-        <div className="flex items-center justify-between gap-3">
+      <div className="w-full px-6 pt-5 lg:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-3 shrink-0 relative z-20">
+        <div className="flex items-end justify-between gap-3">
           <div className="flex flex-col">
             <div className="text-[20px] font-black text-black leading-tight tracking-tight">
               {yearNum}
@@ -142,7 +142,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
               {monthNum}.{dayNum} {dayEn}
             </div>
           </div>
-          <div className="w-[92px] h-[92px] -mt-2 -mb-4 translate-y-2.5 relative z-10 flex items-center justify-center shrink-0 overflow-visible">
+          <div className="w-[92px] h-[92px] -mt-6 translate-y-1.5 relative z-10 flex items-center justify-center shrink-0 overflow-visible">
             {weather ? (
               isImageAsset(weather) ? (
                 <img
@@ -2280,9 +2280,9 @@ export default function DiaryCanvas({
                      전체 상단 세로 사이즈를 최소화하고, 체크 버튼이 날짜 스티커 옆에 위치
           ================================================================
         */}
-        <div className="w-full px-6 pt-1 lg:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 shrink-0 relative z-20">
+        <div className="w-full px-6 pt-5 lg:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-3 shrink-0 relative z-20">
           {/* 연도 + 날짜(좌측 스택) + 우측 대표 스티커(확대) & 와이드 버튼 */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-end justify-between gap-3">
             {/* 날짜 블록 (탭하면 날짜 변경 - 이미 작성된 날짜는 선택 불가) */}
             <div 
               className={`relative flex flex-col ${!isViewMode ? 'cursor-pointer group' : 'cursor-default'}`} 
@@ -2303,9 +2303,9 @@ export default function DiaryCanvas({
               </div>
             </div>
 
-            {/* 우측 대표 날씨/스티커 아이콘 영역 (92px 확대, 하단 라인과 자연스럽게 겹침 허용) + 와이드 전용 버튼 */}
-            <div className="flex items-center space-x-2.5 shrink-0">
-              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative z-10 w-[92px] h-[92px] -mt-2 -mb-4 translate-y-2.5 flex items-center justify-center shrink-0 overflow-visible`}>
+            {/* 우측 대표 날씨/스티커 아이콘 영역 (92px 확대, 하단 라인에 살짝 걸쳐지도록 상향 조정) + 와이드 전용 버튼 */}
+            <div className="flex items-end space-x-2.5 shrink-0">
+              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative z-10 w-[92px] h-[92px] -mt-6 translate-y-1.5 flex items-center justify-center shrink-0 overflow-visible`}>
                 {activeWeather ? (
                   !isViewMode ? (
                     <button
