@@ -34,6 +34,7 @@ import {
 import StickerPalette from './StickerPalette';
 import PaperSelectModal from './PaperSelectModal';
 import DatePickerModal from './DatePickerModal';
+import RepStickerFullscreenModal from './RepStickerFullscreenModal';
 import { triggerHaptic } from '../utils/haptics';
 
 function isImageAsset(val) {
@@ -395,8 +396,6 @@ export default function DiaryCanvas({
 
   // 모달 상태
   const [isWeatherOpen, setIsWeatherOpen] = useState(false);
-  const [repCategoryTab, setRepCategoryTab] = useState('emotion'); // 표정 / 날씨 / 기념일 / 스티커 1차 분류
-  const [repStickerSubCategory, setRepStickerSubCategory] = useState('sticker'); // 스티커 선택 시 하위 카테고리 (MY, 스티커, 캐릭터 등)
   const [isPaperModalOpen, setIsPaperModalOpen] = useState(false);
   const [isStickerPaletteOpen, setIsStickerPaletteOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -470,32 +469,6 @@ export default function DiaryCanvas({
 
     return list;
   }, [categories, decorations]);
-
-  // 대표 스티커 하위 카테고리가 삭제된 경우 안전하게 폴백
-  useEffect(() => {
-    if (repStickerCategories.length > 0 && !repStickerCategories.some((c) => c.id === repStickerSubCategory)) {
-      setRepStickerSubCategory(repStickerCategories[1]?.id || repStickerCategories[0].id);
-    }
-  }, [repStickerCategories, repStickerSubCategory]);
-
-  // 선택된 대표 스티커 하위 카테고리별 에셋 필터링 (하드코딩 프리셋 제거, 순수 어드민 업로드 에셋만 표시)
-  const filteredRepStickers = useMemo(() => {
-    if (repStickerSubCategory === 'my') {
-      const cloudMy = decorations.filter((d) => d.category === 'my' || d.isPersonal);
-      const map = new Map();
-      myStickers.forEach((s) => map.set(s.id, s));
-      cloudMy.forEach((s) => {
-        if (!map.has(s.id)) map.set(s.id, s);
-      });
-      return Array.from(map.values());
-    } else if (repStickerSubCategory === 'sticker') {
-      return decorations.filter(
-        (d) => d.category === 'sticker' || (!d.category && !d.isPersonal && d.category !== 'weather' && d.category !== 'emotion' && d.category !== 'anniversary')
-      );
-    } else {
-      return decorations.filter((d) => d.category === repStickerSubCategory);
-    }
-  }, [repStickerSubCategory, decorations, myStickers]);
 
   // 텍스트 블록
   const [textBlocks, setTextBlocks] = useState(initialNormalized.textBlocks);
@@ -2386,324 +2359,23 @@ export default function DiaryCanvas({
                   ) : null
                 )}
 
-              {isWeatherOpen && (
-                <>
-                  {/* 외부 클릭 시 닫기용 투명 백드롭 */}
-                  <div
-                    className="fixed inset-0 z-40 bg-transparent"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsWeatherOpen(false);
-                    }}
-                  />
-                  <div 
-                    className="absolute right-0 top-full mt-2 bg-white border border-stone-200 rounded-2xl shadow-xl overflow-hidden z-50 w-72 sm:w-80 max-w-[calc(100vw-2rem)] animate-fadeIn flex flex-col"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                {/* 1차 분류 탭: 표정(고정) / 날씨(고정) / 기념일(고정) / 스티커 */}
-                <div className="flex border-b border-stone-100 bg-stone-50/60 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setRepCategoryTab('emotion')}
-                    className={`flex-1 py-2 text-xs font-semibold border-b-2 transition cursor-pointer ${
-                      repCategoryTab === 'emotion'
-                        ? 'border-black font-bold text-black bg-white'
-                        : 'border-transparent text-stone-400 hover:text-stone-700'
-                    }`}
-                  >
-                    표정
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRepCategoryTab('weather')}
-                    className={`flex-1 py-2 text-xs font-semibold border-b-2 transition cursor-pointer ${
-                      repCategoryTab === 'weather'
-                        ? 'border-black font-bold text-black bg-white'
-                        : 'border-transparent text-stone-400 hover:text-stone-700'
-                    }`}
-                  >
-                    날씨
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRepCategoryTab('anniversary')}
-                    className={`flex-1 py-2 text-xs font-semibold border-b-2 transition cursor-pointer ${
-                      repCategoryTab === 'anniversary'
-                        ? 'border-black font-bold text-black bg-white'
-                        : 'border-transparent text-stone-400 hover:text-stone-700'
-                    }`}
-                  >
-                    기념일
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRepCategoryTab('sticker')}
-                    className={`flex-1 py-2 text-xs font-semibold border-b-2 transition cursor-pointer ${
-                      repCategoryTab === 'sticker'
-                        ? 'border-black font-bold text-black bg-white'
-                        : 'border-transparent text-stone-400 hover:text-stone-700'
-                    }`}
-                  >
-                    스티커
-                  </button>
-                </div>
-
-                {/* 2. 스티커 탭 선택 시: 하위 카테고리 가로 스크롤 노출 (MY(고정) + 스티커 하위 카테고리들) */}
-                {repCategoryTab === 'sticker' && (
-                  <div className="flex border-b border-stone-100 bg-[#f5f5f5]/60 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap px-2.5 py-1.5 gap-1 shrink-0">
-                    {repStickerCategories.map((cat) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setRepStickerSubCategory(cat.id)}
-                        className={`shrink-0 px-2.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
-                          repStickerSubCategory === cat.id
-                            ? 'font-bold text-black bg-white shadow-2xs border border-stone-200/80'
-                            : 'text-stone-400 hover:text-stone-700 hover:bg-stone-200/50'
-                        }`}
-                      >
-                        {cat.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {/* 선택된 탭 컨텐츠 (오직 어드민에서 업로드한 에셋만 표시, 하드코딩된 삭제 불가 프리셋 제거) */}
-                <div className="p-3 max-h-64 overflow-y-auto no-scrollbar">
-                  {repCategoryTab === 'emotion' ? (
-                    /* 표정 탭: 어드민에서 업로드한 표정 에셋 목록 */
-                    <div className="space-y-3">
-                      {decorations.filter((item) => item.category === 'emotion').length === 0 ? (
-                        <div className="py-8 text-center text-xs text-stone-400">
-                          등록된 표정 아이콘이 없습니다.<br />관리자 페이지(/admin)에서 등록해 주세요.
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-4 gap-2">
-                          {decorations
-                            .filter((item) => item.category === 'emotion')
-                            .map((item) => (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => {
-                                  setWeather(upgradePresetSvgUrl(item.imageUrl));
-                                  setIsWeatherOpen(false);
-                                }}
-                                className={`rep-sticker-item rep-sticker-category-emotion rep-sticker-type-image flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition cursor-pointer ${
-                                  weather === item.imageUrl ? 'bg-stone-200/90 ring-1 ring-black' : ''
-                                }`}
-                                title={item.name || item.fileName}
-                              >
-                                <img
-                                  src={upgradePresetSvgUrl(item.imageUrl)}
-                                  alt={item.name || '표정'}
-                                  style={{ imageRendering: '-webkit-optimize-contrast' }}
-                                  className="w-8 h-8 object-contain block select-none"
-                                />
-                                <span className="text-[8px] text-stone-500 mt-0.5 truncate w-full text-center">
-                                  {item.name || item.fileName}
-                                </span>
-                              </button>
-                            ))}
-                        </div>
-                      )}
-
-                      {/* 선택 해제 버튼 */}
-                      {weather && (
-                        <div className="pt-2 border-t border-stone-100 flex justify-center">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setWeather('');
-                              setIsWeatherOpen(false);
-                            }}
-                            className="text-[11px] text-stone-500 hover:text-red-500 font-medium py-1 px-3 rounded-lg hover:bg-stone-50 transition cursor-pointer"
-                          >
-                            선택 해제 (기본 + 로 변경)
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ) : repCategoryTab === 'weather' ? (
-                    /* 날씨 탭: 어드민에서 업로드한 날씨 에셋 목록 */
-                    <div className="space-y-3">
-                      {decorations.filter((item) => item.category === 'weather').length === 0 ? (
-                        <div className="py-8 text-center text-xs text-stone-400">
-                          등록된 날씨 아이콘이 없습니다.<br />관리자 페이지(/admin)에서 등록해 주세요.
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-4 gap-2">
-                          {decorations
-                            .filter((item) => item.category === 'weather')
-                            .map((item) => (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => {
-                                  setWeather(upgradePresetSvgUrl(item.imageUrl));
-                                  setIsWeatherOpen(false);
-                                }}
-                                className={`rep-sticker-item rep-sticker-category-weather rep-sticker-type-image flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition cursor-pointer ${
-                                  weather === item.imageUrl ? 'bg-stone-200/90 ring-1 ring-black' : ''
-                                }`}
-                                title={item.name || item.fileName}
-                              >
-                                <img
-                                  src={upgradePresetSvgUrl(item.imageUrl)}
-                                  alt={item.name || '날씨'}
-                                  style={{ imageRendering: '-webkit-optimize-contrast' }}
-                                  className="w-8 h-8 object-contain block select-none"
-                                />
-                                <span className="text-[8px] text-stone-500 mt-0.5 truncate w-full text-center">
-                                  {item.name || item.fileName}
-                                </span>
-                              </button>
-                            ))}
-                        </div>
-                      )}
-
-                      {/* 선택 해제 버튼 */}
-                      {weather && (
-                        <div className="pt-2 border-t border-stone-100 flex justify-center">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setWeather('');
-                              setIsWeatherOpen(false);
-                            }}
-                            className="text-[11px] text-stone-500 hover:text-red-500 font-medium py-1 px-3 rounded-lg hover:bg-stone-50 transition cursor-pointer"
-                          >
-                            선택 해제 (기본 + 로 변경)
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ) : repCategoryTab === 'anniversary' ? (
-                    /* 기념일 탭: 어드민에서 업로드한 기념일 에셋 목록 */
-                    <div className="space-y-3">
-                      {decorations.filter((item) => item.category === 'anniversary').length === 0 ? (
-                        <div className="py-8 text-center text-xs text-stone-400">
-                          등록된 기념일 아이콘이 없습니다.<br />관리자 페이지(/admin)에서 등록해 주세요.
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-4 gap-2">
-                          {decorations
-                            .filter((item) => item.category === 'anniversary')
-                            .map((item) => (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => {
-                                  setWeather(upgradePresetSvgUrl(item.imageUrl));
-                                  setIsWeatherOpen(false);
-                                }}
-                                className={`rep-sticker-item rep-sticker-category-anniversary rep-sticker-type-image flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition cursor-pointer ${
-                                  weather === item.imageUrl ? 'bg-stone-200/90 ring-1 ring-black' : ''
-                                }`}
-                                title={item.name || item.fileName}
-                              >
-                                <img
-                                  src={upgradePresetSvgUrl(item.imageUrl)}
-                                  alt={item.name || '기념일'}
-                                  style={{ imageRendering: '-webkit-optimize-contrast' }}
-                                  className="w-8 h-8 object-contain block select-none"
-                                />
-                                <span className="text-[8px] text-stone-500 mt-0.5 truncate w-full text-center">
-                                  {item.name || item.fileName}
-                                </span>
-                              </button>
-                            ))}
-                        </div>
-                      )}
-
-                      {/* 선택 해제 버튼 */}
-                      {weather && (
-                        <div className="pt-2 border-t border-stone-100 flex justify-center">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setWeather('');
-                              setIsWeatherOpen(false);
-                            }}
-                            className="text-[11px] text-stone-500 hover:text-red-500 font-medium py-1 px-3 rounded-lg hover:bg-stone-50 transition cursor-pointer"
-                          >
-                            선택 해제 (기본 + 로 변경)
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    /* 스티커 탭: MY(고정) + 카테고리별 스티커 그리드 (어드민 업로드 에셋만 표시) */
-                    <div className="space-y-3">
-                      {filteredRepStickers.length === 0 ? (
-                        <div className="py-8 text-center text-xs text-stone-400">
-                          {repStickerSubCategory === 'my'
-                            ? '등록된 내 스티커가 없습니다.'
-                            : '해당 카테고리에 등록된 스티커가 없습니다.'}
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-4 gap-2">
-                          {filteredRepStickers.map((item) => {
-                            const isGifItem =
-                              item.category === 'gif' ||
-                              item.isGif ||
-                              item.fileName?.toLowerCase().endsWith('.gif') ||
-                              (typeof item.imageUrl === 'string' && (item.imageUrl.includes('@keyframes') || item.imageUrl.includes('heartbeat') || item.imageUrl.includes('twinkle')));
-
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => {
-                                  setWeather(upgradePresetSvgUrl(item.imageUrl));
-                                  setIsWeatherOpen(false);
-                                }}
-                                className={`rep-sticker-item rep-sticker-category-${item.category || repStickerSubCategory || 'sticker'} ${isGifItem ? 'rep-sticker-type-gif' : 'rep-sticker-type-image'} flex flex-col items-center justify-center p-1.5 rounded-xl hover:bg-stone-100 transition active:scale-95 group relative cursor-pointer ${
-                                  weather === item.imageUrl ? 'bg-stone-200/90 ring-1 ring-black' : ''
-                                }`}
-                                title={item.name || item.fileName || item.category}
-                              >
-                                {isGifItem && (
-                                  <span className="absolute top-1 right-1 text-[7px] px-0.5 bg-stone-900/80 text-white rounded font-bold pointer-events-none">
-                                    GIF
-                                  </span>
-                                )}
-                                <img
-                                  src={upgradePresetSvgUrl(item.imageUrl)}
-                                  alt={item.name || '스티커'}
-                                  style={{ imageRendering: '-webkit-optimize-contrast' }}
-                                  className="w-8 h-8 object-contain block select-none group-hover:scale-105 transition-transform"
-                                />
-                                <span className="text-[8px] text-stone-500 mt-0.5 truncate w-full text-center">
-                                  {item.name || item.fileName}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {/* 선택 해제 버튼 */}
-                      {weather && (
-                        <div className="pt-2 border-t border-stone-100 flex justify-center">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setWeather('');
-                              setIsWeatherOpen(false);
-                            }}
-                            className="text-[11px] text-stone-500 hover:text-red-500 font-medium py-1 px-3 rounded-lg hover:bg-stone-50 transition cursor-pointer"
-                          >
-                            선택 해제 (기본 + 로 변경)
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
+              <RepStickerFullscreenModal
+                isOpen={isWeatherOpen}
+                onClose={() => setIsWeatherOpen(false)}
+                date={activeDate}
+                selectedWeather={weather}
+                onSelect={(imageUrl) => {
+                  setWeather(imageUrl);
+                  setIsWeatherOpen(false);
+                }}
+                onClear={() => {
+                  setWeather('');
+                  setIsWeatherOpen(false);
+                }}
+                decorations={decorations}
+                myStickers={myStickers}
+                repStickerCategories={repStickerCategories}
+              />
           </div>
 
           {/* 와이드 버전(lg: >=1024px) 전용 [ 삭제 / 연필(편집) / 취소 및 ✔(저장 완료) ] 버튼 */}

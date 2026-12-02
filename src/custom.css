@@ -274,11 +274,21 @@
 .diary-header-sticker-emoji {}
 .diary-header-sticker-plus {}
 
-/* 대표 스티커 선택 팝업 아이템 */
+/* 대표 스티커 선택 전체 화면 오버레이 & 아이템 */
+.rep-sticker-fullscreen-overlay {
+  /* 어두운 반투명 블러 배경 */
+}
+.rep-sticker-fullscreen-back-btn {}
+.rep-sticker-fullscreen-close-btn {}
+.rep-sticker-fullscreen-title {}
+.rep-sticker-fullscreen-dots {}
+.rep-sticker-fullscreen-category {}
+.rep-sticker-fullscreen-grid {}
 .rep-sticker-item {}
 .rep-sticker-item.rep-sticker-category-emotion {}
 .rep-sticker-item.rep-sticker-category-weather {}
 .rep-sticker-item.rep-sticker-category-anniversary {}
+.rep-sticker-item.rep-sticker-category-sticker {}
 
 /* 캔버스 본문 위에 붙은 스티커 객체 */
 .canvas-sticker-item {}
