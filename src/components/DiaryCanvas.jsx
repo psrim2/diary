@@ -142,7 +142,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
               {monthNum}.{dayNum} {dayEn}
             </div>
           </div>
-          <div className="w-[92px] h-[92px] -mt-6 translate-y-1.5 relative z-10 flex items-center justify-center shrink-0 overflow-visible">
+          <div className="w-[92px] h-[92px] -mt-7 relative z-10 flex items-end justify-center shrink-0 overflow-visible">
             {weather ? (
               isImageAsset(weather) ? (
                 <img
@@ -151,7 +151,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                   decoding="sync"
                   loading="eager"
                   style={{ imageRendering: '-webkit-optimize-contrast' }}
-                  className="w-[92px] h-[92px] object-contain block p-0.5 select-none"
+                  className="w-[92px] h-[92px] object-contain object-bottom block select-none"
                 />
               ) : (
                 <span className="text-7xl leading-none select-none">
@@ -804,8 +804,8 @@ export default function DiaryCanvas({
     const vv = window.visualViewport;
 
     const updateKeyboardPosition = () => {
-      // 목록 뷰(is-list-view) 활성화 상태에서는 네이티브 window 스크롤을 유지해야 하므로 강제 0 복원하지 않음
-      if (document.body?.classList.contains('is-list-view')) {
+      // 목록 뷰(is-list-view) 또는 외부 모달(다이어리명 변경 팝업 등)이 열려 있을 때는 에디터 키보드 보정 중단
+      if (document.body?.classList.contains('is-list-view') || document.querySelector('.diary-rename-modal')) {
         return;
       }
 
@@ -855,6 +855,7 @@ export default function DiaryCanvas({
 
     // 포커스 진입/이탈 시 iOS 키보드 슬라이드 애니메이션(300ms)에 맞춘 다단계 오프셋 보정
     const handleFocusIn = (e) => {
+      if (!editorRootRef.current?.contains(e.target)) return;
       if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) {
         updateKeyboardPosition();
         setTimeout(updateKeyboardPosition, 50);
@@ -2303,15 +2304,15 @@ export default function DiaryCanvas({
               </div>
             </div>
 
-            {/* 우측 대표 날씨/스티커 아이콘 영역 (92px 확대, 하단 라인에 살짝 걸쳐지도록 상향 조정) + 와이드 전용 버튼 */}
+            {/* 우측 대표 날씨/스티커 아이콘 영역 (92px, 바닥선을 날짜 바닥과 정확히 정렬) + 와이드 전용 버튼 */}
             <div className="flex items-end space-x-2.5 shrink-0">
-              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative z-10 w-[92px] h-[92px] -mt-6 translate-y-1.5 flex items-center justify-center shrink-0 overflow-visible`}>
+              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative z-10 w-[92px] h-[92px] -mt-7 flex items-end justify-center shrink-0 overflow-visible`}>
                 {activeWeather ? (
                   !isViewMode ? (
                     <button
                       type="button"
                       onClick={() => setIsWeatherOpen(!isWeatherOpen)}
-                      className="diary-header-sticker-btn w-[92px] h-[92px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
+                      className="diary-header-sticker-btn w-[92px] h-[92px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-end justify-center overflow-visible"
                       title="날씨 / 대표 스티커 선택"
                     >
                       {isImageAsset(activeWeather) ? (
@@ -2320,7 +2321,7 @@ export default function DiaryCanvas({
                           alt="대표 아이콘"
                           decoding="sync"
                           style={{ imageRendering: '-webkit-optimize-contrast' }}
-                          className="diary-header-sticker-img w-[92px] h-[92px] object-contain block select-none overflow-visible p-0.5"
+                          className="diary-header-sticker-img w-[92px] h-[92px] object-contain object-bottom block select-none overflow-visible"
                         />
                       ) : (
                         <span className="diary-header-sticker-emoji text-7xl leading-none select-none">
@@ -2338,7 +2339,7 @@ export default function DiaryCanvas({
                         decoding="sync"
                         loading="eager"
                         style={{ imageRendering: '-webkit-optimize-contrast' }}
-                        className="diary-header-sticker-img w-[92px] h-[92px] object-contain block select-none overflow-visible p-0.5"
+                        className="diary-header-sticker-img w-[92px] h-[92px] object-contain object-bottom block select-none overflow-visible"
                       />
                     ) : (
                       <span className="diary-header-sticker-emoji text-7xl leading-none select-none">

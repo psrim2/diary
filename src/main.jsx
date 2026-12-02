@@ -41,7 +41,11 @@ function setupVisualViewport() {
   window.addEventListener('resize', update);
 
   // 포커스 진입/이탈 시 iOS의 뷰포트 애니메이션 단계별로 window.scrollTo(0, 0) 및 높이 보정
-  const handleFocus = () => {
+  const handleFocus = (e) => {
+    // 다이어리명 변경 팝업 등 상단 고정 모달에서는 과도한 반복 스크롤 보정으로 인한 잔 흔들림 방지
+    if (e?.target?.closest?.('.diary-rename-modal')) {
+      return;
+    }
     [0, 50, 100, 150, 250, 350, 500].forEach((delay) => {
       setTimeout(update, delay);
     });

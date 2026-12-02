@@ -50,7 +50,8 @@ export default function SideMenuDrawer({
   const renameInputRef = useRef(null);
 
   useEffect(() => {
-    if (isRenameModalOpen && renameInputRef.current) {
+    // 데스크톱 환경에서만 자동 포커스 (모바일에서는 키보드 즉시 상승 시 화면 충돌 및 잔 흔들림 방지)
+    if (isRenameModalOpen && renameInputRef.current && typeof window !== 'undefined' && window.innerWidth >= 1024) {
       renameInputRef.current.focus();
       renameInputRef.current.select();
     }
@@ -419,13 +420,14 @@ export default function SideMenuDrawer({
 
         return createPortal(
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/45 backdrop-blur-xs p-4 animate-fadeIn"
+            className="fixed top-0 left-0 right-0 z-[110] flex items-start sm:items-center justify-center bg-black/45 px-4 pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] sm:pt-4 pb-4 overflow-y-auto overscroll-contain"
+            style={{ height: 'var(--app-height, 100dvh)' }}
             onClick={() => setIsRenameModalOpen(false)}
           >
             <form
               onSubmit={handleSubmitRename}
               onClick={(e) => e.stopPropagation()}
-              className="diary-rename-modal bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-stone-200 p-6 flex flex-col animate-scaleUp"
+              className="diary-rename-modal bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-stone-200 p-6 flex flex-col"
             >
               <h3 className="text-base sm:text-lg font-black text-black tracking-tight text-center">
                 다이어리명 변경
@@ -444,7 +446,7 @@ export default function SideMenuDrawer({
                   onChange={(e) => setTempDiaryName(e.target.value)}
                   maxLength={MAX_DIARY_NAME_CHARS}
                   placeholder="다이어리 이름을 입력하세요"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-bold text-stone-900 bg-stone-50 focus:bg-white focus:outline-none transition ${
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-[16px] leading-snug font-bold text-stone-900 bg-stone-50 focus:bg-white focus:outline-none transition ${
                     isTooLong
                       ? 'border-orange-400 focus:ring-2 focus:ring-orange-200'
                       : 'border-stone-200 focus:border-black focus:ring-2 focus:ring-black/10'
