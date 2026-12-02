@@ -36,12 +36,12 @@ export default function RepStickerFullscreenModal({
   // 날짜 상태별 타이틀 문구
   const titleLines = useMemo(() => {
     if (dateStatus === 'today') {
-      return ['오늘....', '하루 어땠나요?'];
+      return ['오늘,', '하루는 어땠나요?'];
     }
     if (dateStatus === 'past') {
-      return ['지난 날...', '하루 어땠나요?'];
+      return ['지난날,', '하루는 어땠나요?'];
     }
-    return ['어느 날...', '계획하신 일이 있나요?'];
+    return ['다가올 하루,', '어떨까요?'];
   }, [dateStatus]);
 
   // 날짜 상태별 제공 카테고리 (미래 날짜는 표정/날씨 미제공)
@@ -263,9 +263,12 @@ export default function RepStickerFullscreenModal({
       </div>
 
       {/* 2. 중앙 타이틀 + 페이지네이션 점 + 카테고리명 */}
-      <div className="w-full max-w-md mx-auto px-6 pt-4 sm:pt-8 pb-2 flex flex-col items-center shrink-0">
-        {/* 날짜 조건별 타이틀 문구 */}
-        <h2 className="rep-sticker-fullscreen-title text-[28px] sm:text-[32px] font-black text-white text-center leading-[1.35] tracking-tight pointer-events-none">
+      <div className="w-full max-w-md mx-auto px-4 sm:px-6 pt-4 sm:pt-8 pb-2 flex flex-col items-center shrink-0">
+        {/* 날짜 조건별 타이틀 문구 (weight 600, 1.3배 확대) */}
+        <h2
+          style={{ fontWeight: 600 }}
+          className="rep-sticker-fullscreen-title text-[36px] sm:text-[42px] font-semibold text-white text-center leading-[1.3] tracking-tight pointer-events-none"
+        >
           {titleLines[0]}
           <br />
           {titleLines[1]}
@@ -377,7 +380,7 @@ export default function RepStickerFullscreenModal({
       </div>
 
       {/* 3. 가로 4개씩 어드민 등록 이미지 그리드 영역 */}
-      <div className="flex-1 w-full max-w-[380px] mx-auto px-6 pt-5 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] overflow-y-auto no-scrollbar flex flex-col items-center">
+      <div className="flex-1 w-full max-w-[390px] mx-auto px-4 sm:px-5 pt-5 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] overflow-y-auto no-scrollbar flex flex-col items-center">
         {currentItems.length === 0 ? (
           <div className="my-auto py-12 text-center text-sm text-white/55 leading-relaxed pointer-events-none">
             등록된 {activeCategory.label} 이미지가 없습니다.
@@ -387,7 +390,7 @@ export default function RepStickerFullscreenModal({
             </span>
           </div>
         ) : (
-          <div className="rep-sticker-fullscreen-grid grid grid-cols-4 gap-x-4 gap-y-5 sm:gap-x-5 sm:gap-y-6 w-full">
+          <div className="rep-sticker-fullscreen-grid grid grid-cols-4 gap-x-2 gap-y-3 sm:gap-x-3 sm:gap-y-4 w-full">
             {currentItems.map((item) => {
               const upgradedUrl = upgradePresetSvgUrl(item.imageUrl);
               const isSelected = normalizedSelected === upgradedUrl;
@@ -414,7 +417,7 @@ export default function RepStickerFullscreenModal({
                     item.category || activeTabId
                   } ${
                     isGifItem ? 'rep-sticker-type-gif' : 'rep-sticker-type-image'
-                  } aspect-square flex items-center justify-center rounded-2xl p-1.5 transition-all duration-150 active:scale-90 hover:scale-105 cursor-pointer relative ${
+                  } aspect-square flex items-center justify-center rounded-2xl p-1 transition-all duration-150 active:scale-90 hover:scale-105 cursor-pointer relative ${
                     isSelected
                       ? 'bg-white/20 ring-2 ring-[#38bdf8] shadow-lg'
                       : 'hover:bg-white/10'
@@ -432,7 +435,7 @@ export default function RepStickerFullscreenModal({
                     alt={item.name || activeCategory.label}
                     draggable={false}
                     style={{ imageRendering: '-webkit-optimize-contrast' }}
-                    className="w-14 h-14 sm:w-16 sm:h-16 max-w-full max-h-full object-contain block select-none drop-shadow-sm"
+                    className="w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] max-w-full max-h-full object-contain block select-none drop-shadow-sm"
                   />
                 </button>
               );
