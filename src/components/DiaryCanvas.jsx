@@ -132,7 +132,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
   return (
     <div className="w-full h-full flex flex-col bg-[#fafafa] select-none pointer-events-none">
       {/* 날짜 헤더 */}
-      <div className="w-full px-6 pt-1 lg:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 shrink-0">
+      <div className="w-full px-6 pt-1 lg:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 shrink-0 relative z-20">
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-col">
             <div className="text-[20px] font-black text-black leading-tight tracking-tight">
@@ -142,7 +142,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
               {monthNum}.{dayNum} {dayEn}
             </div>
           </div>
-          <div className="w-[82px] h-[82px] flex items-center justify-center shrink-0">
+          <div className="w-[92px] h-[92px] -mt-2 -mb-4 translate-y-2.5 relative z-10 flex items-center justify-center shrink-0 overflow-visible">
             {weather ? (
               isImageAsset(weather) ? (
                 <img
@@ -151,17 +151,17 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                   decoding="sync"
                   loading="eager"
                   style={{ imageRendering: '-webkit-optimize-contrast' }}
-                  className="w-[82px] h-[82px] object-contain block p-0.5 select-none"
+                  className="w-[92px] h-[92px] object-contain block p-0.5 select-none"
                 />
               ) : (
-                <span className="text-6xl leading-none select-none">
+                <span className="text-7xl leading-none select-none">
                   {typeof weather === 'string' ? weather : weather?.icon || ''}
                 </span>
               )
             ) : null}
           </div>
         </div>
-        <div className="w-full h-[1.5px] bg-black mt-[0.1rem]" />
+        <div className="w-full h-[1.5px] bg-black mt-[0.1rem] relative z-0" />
       </div>
 
       {/* 속지 컨텐츠 (상단 블랙 라인과 좌우 정렬 일치) */}
@@ -2280,7 +2280,7 @@ export default function DiaryCanvas({
                      전체 상단 세로 사이즈를 최소화하고, 체크 버튼이 날짜 스티커 옆에 위치
           ================================================================
         */}
-        <div className="w-full px-6 pt-1 lg:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 shrink-0">
+        <div className="w-full px-6 pt-1 lg:pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 shrink-0 relative z-20">
           {/* 연도 + 날짜(좌측 스택) + 우측 대표 스티커(확대) & 와이드 버튼 */}
           <div className="flex items-center justify-between gap-3">
             {/* 날짜 블록 (탭하면 날짜 변경 - 이미 작성된 날짜는 선택 불가) */}
@@ -2303,15 +2303,15 @@ export default function DiaryCanvas({
               </div>
             </div>
 
-            {/* 우측 대표 날씨/스티커 아이콘 영역 (82px 고정) + 와이드 전용 버튼 */}
+            {/* 우측 대표 날씨/스티커 아이콘 영역 (92px 확대, 하단 라인과 자연스럽게 겹침 허용) + 와이드 전용 버튼 */}
             <div className="flex items-center space-x-2.5 shrink-0">
-              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative w-[82px] h-[82px] flex items-center justify-center shrink-0`}>
+              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative z-10 w-[92px] h-[92px] -mt-2 -mb-4 translate-y-2.5 flex items-center justify-center shrink-0 overflow-visible`}>
                 {activeWeather ? (
                   !isViewMode ? (
                     <button
                       type="button"
                       onClick={() => setIsWeatherOpen(!isWeatherOpen)}
-                      className="diary-header-sticker-btn w-[82px] h-[82px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
+                      className="diary-header-sticker-btn w-[92px] h-[92px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
                       title="날씨 / 대표 스티커 선택"
                     >
                       {isImageAsset(activeWeather) ? (
@@ -2320,10 +2320,10 @@ export default function DiaryCanvas({
                           alt="대표 아이콘"
                           decoding="sync"
                           style={{ imageRendering: '-webkit-optimize-contrast' }}
-                          className="diary-header-sticker-img w-[82px] h-[82px] object-contain block select-none overflow-visible p-0.5"
+                          className="diary-header-sticker-img w-[92px] h-[92px] object-contain block select-none overflow-visible p-0.5"
                         />
                       ) : (
-                        <span className="diary-header-sticker-emoji text-6xl leading-none select-none">
+                        <span className="diary-header-sticker-emoji text-7xl leading-none select-none">
                           {typeof activeWeather === 'string' || typeof activeWeather === 'number'
                             ? String(activeWeather)
                             : (activeWeather?.icon || activeWeather?.label || '')}
@@ -2338,10 +2338,10 @@ export default function DiaryCanvas({
                         decoding="sync"
                         loading="eager"
                         style={{ imageRendering: '-webkit-optimize-contrast' }}
-                        className="diary-header-sticker-img w-[82px] h-[82px] object-contain block select-none overflow-visible p-0.5"
+                        className="diary-header-sticker-img w-[92px] h-[92px] object-contain block select-none overflow-visible p-0.5"
                       />
                     ) : (
-                      <span className="diary-header-sticker-emoji text-6xl leading-none select-none">
+                      <span className="diary-header-sticker-emoji text-7xl leading-none select-none">
                         {typeof activeWeather === 'string' || typeof activeWeather === 'number'
                           ? String(activeWeather)
                           : (activeWeather?.icon || activeWeather?.label || '')}
@@ -2353,10 +2353,10 @@ export default function DiaryCanvas({
                     <button
                       type="button"
                       onClick={() => setIsWeatherOpen(!isWeatherOpen)}
-                      className="diary-header-sticker-btn diary-header-sticker-empty w-[82px] h-[82px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
+                      className="diary-header-sticker-btn diary-header-sticker-empty w-[92px] h-[92px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
                       title="날씨 / 대표 스티커 선택"
                     >
-                      <Plus size={36} className="diary-header-sticker-plus text-black" strokeWidth={2.5} />
+                      <Plus size={38} className="diary-header-sticker-plus text-black" strokeWidth={2.5} />
                     </button>
                   ) : null
                 )}
@@ -2432,7 +2432,7 @@ export default function DiaryCanvas({
       </div>
 
         {/* 선명한 블랙 가로 구분선 (margin-top: 0.1rem) */}
-        <div className="w-full h-[1.5px] bg-black mt-[0.1rem]" />
+        <div className="w-full h-[1.5px] bg-black mt-[0.1rem] relative z-0" />
       </div>
 
       {/* 
