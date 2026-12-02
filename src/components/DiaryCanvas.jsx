@@ -142,7 +142,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
               {monthNum}.{dayNum} {dayEn}
             </div>
           </div>
-          <div className="w-[62px] h-[62px] flex items-center justify-center shrink-0">
+          <div className="w-[82px] h-[82px] flex items-center justify-center shrink-0">
             {weather ? (
               isImageAsset(weather) ? (
                 <img
@@ -151,17 +151,17 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                   decoding="sync"
                   loading="eager"
                   style={{ imageRendering: '-webkit-optimize-contrast' }}
-                  className="w-[62px] h-[62px] object-contain block p-0.5 select-none"
+                  className="w-[82px] h-[82px] object-contain block p-0.5 select-none"
                 />
               ) : (
-                <span className="text-5xl leading-none select-none">
+                <span className="text-6xl leading-none select-none">
                   {typeof weather === 'string' ? weather : weather?.icon || ''}
                 </span>
               )
             ) : null}
           </div>
         </div>
-        <div className="w-full h-[1.5px] bg-black mt-3 sm:mt-4" />
+        <div className="w-full h-[1.5px] bg-black mt-[0.1rem]" />
       </div>
 
       {/* 속지 컨텐츠 (상단 블랙 라인과 좌우 정렬 일치) */}
@@ -2303,15 +2303,15 @@ export default function DiaryCanvas({
               </div>
             </div>
 
-            {/* 우측 대표 날씨/스티커 아이콘 영역 (연도+날짜 높이에 맞춘 62px 고정) + 와이드 전용 버튼 */}
+            {/* 우측 대표 날씨/스티커 아이콘 영역 (82px 고정) + 와이드 전용 버튼 */}
             <div className="flex items-center space-x-2.5 shrink-0">
-              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative w-[62px] h-[62px] flex items-center justify-center shrink-0`}>
+              <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative w-[82px] h-[82px] flex items-center justify-center shrink-0`}>
                 {activeWeather ? (
                   !isViewMode ? (
                     <button
                       type="button"
                       onClick={() => setIsWeatherOpen(!isWeatherOpen)}
-                      className="diary-header-sticker-btn w-[62px] h-[62px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
+                      className="diary-header-sticker-btn w-[82px] h-[82px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
                       title="날씨 / 대표 스티커 선택"
                     >
                       {isImageAsset(activeWeather) ? (
@@ -2320,10 +2320,10 @@ export default function DiaryCanvas({
                           alt="대표 아이콘"
                           decoding="sync"
                           style={{ imageRendering: '-webkit-optimize-contrast' }}
-                          className="diary-header-sticker-img w-[62px] h-[62px] object-contain block select-none overflow-visible p-0.5"
+                          className="diary-header-sticker-img w-[82px] h-[82px] object-contain block select-none overflow-visible p-0.5"
                         />
                       ) : (
-                        <span className="diary-header-sticker-emoji text-5xl leading-none select-none">
+                        <span className="diary-header-sticker-emoji text-6xl leading-none select-none">
                           {typeof activeWeather === 'string' || typeof activeWeather === 'number'
                             ? String(activeWeather)
                             : (activeWeather?.icon || activeWeather?.label || '')}
@@ -2338,10 +2338,10 @@ export default function DiaryCanvas({
                         decoding="sync"
                         loading="eager"
                         style={{ imageRendering: '-webkit-optimize-contrast' }}
-                        className="diary-header-sticker-img w-[62px] h-[62px] object-contain block select-none overflow-visible p-0.5"
+                        className="diary-header-sticker-img w-[82px] h-[82px] object-contain block select-none overflow-visible p-0.5"
                       />
                     ) : (
-                      <span className="diary-header-sticker-emoji text-5xl leading-none select-none">
+                      <span className="diary-header-sticker-emoji text-6xl leading-none select-none">
                         {typeof activeWeather === 'string' || typeof activeWeather === 'number'
                           ? String(activeWeather)
                           : (activeWeather?.icon || activeWeather?.label || '')}
@@ -2353,10 +2353,10 @@ export default function DiaryCanvas({
                     <button
                       type="button"
                       onClick={() => setIsWeatherOpen(!isWeatherOpen)}
-                      className="diary-header-sticker-btn diary-header-sticker-empty w-[62px] h-[62px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
+                      className="diary-header-sticker-btn diary-header-sticker-empty w-[82px] h-[82px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-center justify-center overflow-visible"
                       title="날씨 / 대표 스티커 선택"
                     >
-                      <Plus size={30} className="diary-header-sticker-plus text-black" strokeWidth={2.5} />
+                      <Plus size={36} className="diary-header-sticker-plus text-black" strokeWidth={2.5} />
                     </button>
                   ) : null
                 )}
@@ -2431,8 +2431,8 @@ export default function DiaryCanvas({
         </div>
       </div>
 
-        {/* 선명한 블랙 가로 구분선 */}
-        <div className="w-full h-[1.5px] bg-black mt-3 sm:mt-4" />
+        {/* 선명한 블랙 가로 구분선 (margin-top: 0.1rem) */}
+        <div className="w-full h-[1.5px] bg-black mt-[0.1rem]" />
       </div>
 
       {/* 
