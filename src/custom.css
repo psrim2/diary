@@ -130,6 +130,8 @@
 }
 .diary-list-card-item.item-has-sticker {}
 .diary-list-card-item.item-no-sticker {}
+.diary-list-card-item.item-has-content {}
+.diary-list-card-item.item-no-content {}
 .diary-list-card-item.item-is-today {}
 .diary-list-card-item.item-is-selected {}
 

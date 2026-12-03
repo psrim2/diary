@@ -74,9 +74,9 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
     [normalizedLayers]
   );
 
-  // 작성된 컨텐츠(손글씨, 텍스트, 스티커)의 실제 세로 최대 범위 계산
-  // - 불필요한 아래쪽 빈 종이 여백을 없애고 작성된 내용만 딱 나오도록 카드 세로 크기 동적 최적화
-  const canonicalContentHeight = React.useMemo(() => {
+  // 작성된 컨텐츠(손글씨, 텍스트, 스티커)의 실제 세로 최대 범위 및 내용 유무 계산
+  // - 불필요한 아래쪽 빈 종이 여백을 없애고, 내용이 전혀 없으면 하단 칸 자체를 생략
+  const { canonicalContentHeight, hasBodyContent } = React.useMemo(() => {
     let maxY = 0;
     let hasContent = false;
 
@@ -209,20 +209,30 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
 
     if (coreMaxY > maxY) maxY = coreMaxY;
 
+    // 레거시 summary만 존재하는 경우도 본문 내용으로 인식
+    const hasLegacySummary =
+      (!normalizedLayers.textBlocks || normalizedLayers.textBlocks.length === 0) &&
+      Boolean(diary?.summary && String(diary.summary).trim() && diary.summary !== '기록된 일기');
+    if (hasLegacySummary) {
+      hasContent = true;
+      if (maxY < 96) maxY = 96;
+    }
+
     if (!hasContent || maxY <= 0) {
-      // 작성된 컨텐츠가 거의 없는 경우: 최소 높이 128px (줄노트 4줄 규격)로 아담하게 표시
-      return 128;
+      // 작성된 본문 내용이 없는 경우: 하단 본문 칸을 렌더링하지 않도록 hasBodyContent: false 반환
+      return { canonicalContentHeight: 0, hasBodyContent: false };
     }
 
     // 작성된 내용 바로 아래 불필요한 줄노트 빈 여백 없이 깔끔하게 12px 여백 마감
     const targetH = Math.max(120, Math.ceil((maxY + 12) / 16) * 16);
-    return targetH;
-  }, [normalizedLayers, diary?.date]);
+    return { canonicalContentHeight: targetH, hasBodyContent: true };
+  }, [normalizedLayers, diary?.date, diary?.summary]);
 
   const cardPaperRef = useRef(null);
   const [previewScale, setPreviewScale] = useState(0.85);
 
   useEffect(() => {
+    if (!hasBodyContent) return;
     const el = cardPaperRef.current;
     if (!el) return;
     const updatePreviewScale = () => {
@@ -235,7 +245,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
     const ro = new ResizeObserver(updatePreviewScale);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [hasBodyContent]);
 
   // 터치 제스처
   const handleTouchStart = (e) => {
@@ -357,7 +367,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
 
   return (
     <div 
-      className={`diary-item diary-list-card-item ${mood ? 'item-has-sticker' : 'item-no-sticker'} ${isMoodImage ? 'item-sticker-type-image' : mood ? 'item-sticker-type-emoji' : 'item-sticker-type-none'} ${isToday ? 'item-is-today' : ''} ${isSelected ? 'item-is-selected' : ''} relative rounded-3xl transition-all duration-250 select-none ${
+      className={`diary-item diary-list-card-item ${mood ? 'item-has-sticker' : 'item-no-sticker'} ${isMoodImage ? 'item-sticker-type-image' : mood ? 'item-sticker-type-emoji' : 'item-sticker-type-none'} ${hasBodyContent ? 'item-has-content' : 'item-no-content'} ${isToday ? 'item-is-today' : ''} ${isSelected ? 'item-is-selected' : ''} relative rounded-3xl transition-all duration-250 select-none ${
         isDeleting ? 'max-h-0 opacity-0 mb-0 py-0 overflow-hidden' : 'mb-4'
       }`}
     >
@@ -386,7 +396,9 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           transform: `translateX(${translateX}px)`,
           transition: isSwiping ? 'none' : 'transform 0.22s cubic-bezier(0.25, 1, 0.5, 1)',
         }}
-        className={`diary-list-card-inner relative z-[1] bg-white rounded-3xl p-4 sm:p-5 shadow-xs cursor-pointer touch-pan-y ${
+        className={`diary-list-card-inner relative z-[1] bg-white rounded-3xl shadow-xs cursor-pointer touch-pan-y ${
+          hasBodyContent ? 'p-4 sm:p-5' : 'px-5 py-3 sm:px-6 sm:py-3.5'
+        } ${
           isSelected
             ? 'border border-stone-200/90 lg:border-2 lg:border-black lg:shadow-sm'
             : 'border border-stone-200/90'
@@ -408,8 +420,14 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           onSelect(diary);
         }}
       >
-        {/* 박스 상단 헤더: [15 SUN] ──────── [대표 스티커] */}
-        <div className="diary-list-card-header flex items-center justify-between pb-3">
+        {/* 박스 상단 헤더: [15 SUN] ──────── [대표 스티커 5rem × 5rem] */}
+        <div
+          className={`diary-list-card-header flex justify-between relative z-10 ${
+            hasBodyContent
+              ? 'items-end pb-2.5 pt-2'
+              : 'items-center min-h-[5rem]'
+          }`}
+        >
           <div className="diary-list-card-date-wrapper flex items-center">
             <div className="relative inline-flex items-center">
               <span className="diary-list-card-day-number text-xl sm:text-2xl font-black text-black tracking-tight leading-none">
@@ -427,17 +445,24 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
             <img
               src={mood}
               alt=""
-              className="diary-list-card-sticker-img w-9 h-9 object-contain select-none overflow-visible p-0.5"
+              className={`diary-list-card-sticker-img w-[5rem] h-[5rem] object-contain select-none overflow-visible shrink-0 relative z-10 ${
+                hasBodyContent ? '-mt-3 -mb-5' : ''
+              }`}
             />
           ) : mood ? (
-            <span className="diary-list-card-sticker-emoji text-2xl select-none filter drop-shadow-2xs">
+            <span
+              className={`diary-list-card-sticker-emoji w-[5rem] h-[5rem] flex items-center justify-center text-5xl leading-none select-none filter drop-shadow-2xs shrink-0 relative z-10 ${
+                hasBodyContent ? '-mt-3 -mb-5' : ''
+              }`}
+            >
               {mood}
             </span>
           ) : null}
         </div>
 
-        {/* 박스 본문: 라운드 박스 없이 상단 1px solid #222 구분선 적용 */}
-        <div ref={cardPaperRef} className="diary-list-card-body w-full border-t border-[#222] pt-2.5 overflow-hidden flex justify-center">
+        {/* 박스 본문: 내용이 있을 때만 상단 1px solid #222 구분선 및 속지 칸 표시 (내용이 없으면 아예 삭제) */}
+        {hasBodyContent && (
+        <div ref={cardPaperRef} className="diary-list-card-body relative z-0 w-full border-t border-[#222] pt-2.5 overflow-hidden flex justify-center">
           <div
             style={{
               width: `${CANONICAL_WIDTH * previewScale}px`,
@@ -604,6 +629,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );
