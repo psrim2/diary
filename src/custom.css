@@ -270,7 +270,9 @@
 /* 상세 상단 대표 스티커 슬롯 */
 .diary-header-sticker-slot {}
 .diary-header-sticker-btn {}
-.diary-header-sticker-img {}
+.diary-header-sticker-img {
+  margin-bottom: -12px
+}
 .diary-header-sticker-emoji {}
 .diary-header-sticker-plus {}
 
