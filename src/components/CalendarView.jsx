@@ -470,8 +470,8 @@ export default function CalendarView({
           </div>
         </div>
 
-        {/* 상단 블랙 가로 구분선 */}
-        <div className="w-full h-[1.5px] bg-black mt-2 sm:mt-2.5" />
+        {/* 상단 블랙 가로 구분선 (1px) */}
+        <div className="w-full h-[1px] bg-black mt-2 sm:mt-2.5" />
 
         {/* 요일 헤더: S(오렌지)  M  T  W  T  F  S(오렌지) - 세로 폭 슬림하게 최적화 */}
         <div className="calendar-weekday-header grid grid-cols-7 gap-1 pt-1.5 pb-1 sm:pt-2 sm:pb-1.5 text-center border-b border-black/80">
