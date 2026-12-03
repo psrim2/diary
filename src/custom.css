@@ -274,7 +274,10 @@
   margin-bottom: -12px
 }
 .diary-header-sticker-emoji {}
-.diary-header-sticker-plus {}
+.diary-header-sticker-plus {
+  margin-left: auto;
+  margin-top: auto;
+}
 
 /* 대표 스티커 선택 전체 화면 오버레이 & 아이템 */
 .rep-sticker-fullscreen-overlay {
