@@ -80,20 +80,38 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
     let maxY = 0;
     let hasContent = false;
 
-    // 1) 텍스트 블록 바닥 계산
+    // 1) 텍스트 블록 바닥 계산 (실제 렌더링 위치/패딩/한글 폭 반영)
     (normalizedLayers.textBlocks || []).forEach((block) => {
       if (block.text && block.text.trim()) {
         hasContent = true;
         const fontSz = typeof block.fontSize === 'number' ? block.fontSize : 18;
-        const blockW = typeof block.width === 'number' ? block.width : CANONICAL_WIDTH;
-        const charsPerLine = Math.max(8, Math.floor(blockW / (fontSz * 0.65)));
+        const blockW = Math.max(40, (typeof block.width === 'number' ? block.width : CANONICAL_WIDTH) - 12);
+        const blockTop = block.y || 40;
         const paragraphs = (block.text || '').split('\n');
         let totalLines = 0;
-        paragraphs.forEach(p => {
-          totalLines += Math.max(1, Math.ceil((p.length || 1) / charsPerLine));
+        paragraphs.forEach((p) => {
+          if (!p) {
+            totalLines += 1;
+            return;
+          }
+          let lineWidth = 0;
+          let lines = 1;
+          for (const ch of p) {
+            const charW = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u3000-\u9FFF]/.test(ch)
+              ? fontSz * 0.96
+              : fontSz * 0.56;
+            if (lineWidth + charW > blockW && lineWidth > 0) {
+              lines += 1;
+              lineWidth = charW;
+            } else {
+              lineWidth += charW;
+            }
+          }
+          totalLines += lines;
         });
-        const approxHeight = Math.max(28, totalLines * fontSz * 1.5) * (block.scale || 1);
-        const bottom = (block.y || 0) + approxHeight;
+        const extraBgPad = block.bgStyle && block.bgStyle !== 'none' ? 12 : 0;
+        const approxHeight = (Math.max(fontSz * 1.5, totalLines * fontSz * 1.5) + 12 + extraBgPad) * (block.scale || 1);
+        const bottom = blockTop + approxHeight;
         if (bottom > maxY) maxY = bottom;
       }
     });
@@ -215,7 +233,9 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
       Boolean(diary?.summary && String(diary.summary).trim() && diary.summary !== '기록된 일기');
     if (hasLegacySummary) {
       hasContent = true;
-      if (maxY < 96) maxY = 96;
+      const summaryLines = Math.max(1, String(diary.summary).split('\n').length);
+      const summaryBottom = 40 + summaryLines * 28;
+      if (maxY < summaryBottom) maxY = summaryBottom;
     }
 
     if (!hasContent || maxY <= 0) {
@@ -223,8 +243,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
       return { canonicalContentHeight: 0, hasBodyContent: false };
     }
 
-    // 작성된 내용 바로 아래 불필요한 줄노트 빈 여백 없이 깔끔하게 12px 여백 마감
-    const targetH = Math.max(120, Math.ceil((maxY + 12) / 16) * 16);
+    // 내용이 적을 때 불필요한 기본 최소 높이(120px)를 제거하고 실제 내용 길이에 딱 맞게 슬림하게 마감
+    const targetH = Math.max(48, Math.ceil((maxY + 8) / 8) * 8);
     return { canonicalContentHeight: targetH, hasBodyContent: true };
   }, [normalizedLayers, diary?.date, diary?.summary]);
 

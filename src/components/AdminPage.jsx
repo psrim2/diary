@@ -61,6 +61,11 @@ export default function AdminPage({ onBack }) {
   const [authError, setAuthError] = useState('');
 
   const handleGoBack = () => {
+    if (hasPendingChanges) {
+      if (!window.confirm('적용하지 않은 변경사항이 있습니다. 적용하지 않고 나가시겠습니까?')) {
+        return;
+      }
+    }
     if (onBack) {
       onBack();
     } else if (typeof window !== 'undefined' && window.history.length > 1) {
@@ -89,22 +94,49 @@ export default function AdminPage({ onBack }) {
   });
   const [isUsersModalOpen, setIsUsersModalOpen] = useState(false);
 
-  // 카테고리 관리 상태
+  // 카테고리 관리 상태 (서버 원본 categories + 미적용 로컬 드래프트 draftCustomCategories)
   const [categories, setCategories] = useState([]);
+  const [draftCustomCategories, setDraftCustomCategories] = useState(null);
   const [newCatLabel, setNewCatLabel] = useState('');
   const [newCatId, setNewCatId] = useState('');
-  const [isCatSubmitting, setIsCatSubmitting] = useState(false);
   const [catMessage, setCatMessage] = useState('');
   // 드래그 앤 드롭 순서 변경 상태
   const [draggedCatIndex, setDraggedCatIndex] = useState(null);
   const [dragOverCatIndex, setDragOverCatIndex] = useState(null);
 
-  // 1) 추가/삭제/순서변경 가능한 스티커 하위 카테고리 목록
-  const customCategories = useMemo(() => {
+  // 1-A) 서버에 실제 저장되어 있는 스티커 하위 카테고리 목록
+  const serverCustomCategories = useMemo(() => {
     const list = categories.filter((c) => !FIXED_CATEGORY_IDS.has(c.id));
     if (list.length > 0) return list;
     return DEFAULT_CUSTOM_CATEGORIES;
   }, [categories]);
+
+  // 1-B) 화면에 표시되는 활성 스티커 하위 카테고리 목록 (드래프트가 있으면 드래프트 우선 표시)
+  const customCategories = draftCustomCategories ?? serverCustomCategories;
+
+  // 카테고리 변경사항(추가 / 삭제 / 순서 변경) 실시간 diff 계산
+  const pendingCategoryDiff = useMemo(() => {
+    if (!draftCustomCategories) {
+      return { added: [], deleted: [], reordered: false, hasChanges: false };
+    }
+    const serverIds = new Set(serverCustomCategories.map((c) => c.id));
+    const draftIds = new Set(draftCustomCategories.map((c) => c.id));
+    const added = draftCustomCategories.filter((c) => !serverIds.has(c.id));
+    const deleted = serverCustomCategories.filter((c) => !draftIds.has(c.id));
+
+    const serverSurvivingOrder = serverCustomCategories
+      .filter((c) => draftIds.has(c.id))
+      .map((c) => c.id);
+    const draftSurvivingOrder = draftCustomCategories
+      .filter((c) => serverIds.has(c.id))
+      .map((c) => c.id);
+    const reordered =
+      serverSurvivingOrder.length === draftSurvivingOrder.length &&
+      serverSurvivingOrder.some((id, idx) => id !== draftSurvivingOrder[idx]);
+
+    const hasChanges = added.length > 0 || deleted.length > 0 || reordered;
+    return { added, deleted, reordered, hasChanges };
+  }, [draftCustomCategories, serverCustomCategories]);
 
   // 2) 전체 카테고리 (고정 카테고리: 날씨, 표정 + 스티커 하위 카테고리들)
   const allCategories = useMemo(() => {
@@ -251,58 +283,69 @@ export default function AdminPage({ onBack }) {
     };
   }, [user]);
 
-  // 카테고리 추가 핸들러
-  const handleAddCategory = async (e) => {
+  // 카테고리 추가 핸들러 (즉시 DB 저장하지 않고 대기열에 추가 -> [적용하기] 시 반영)
+  const handleAddCategory = (e) => {
     e?.preventDefault?.();
-    if (!newCatLabel.trim()) {
+    const cleanLabel = newCatLabel.trim();
+    if (!cleanLabel) {
       alert('카테고리 이름을 입력해 주세요.');
       return;
     }
-    setIsCatSubmitting(true);
-    setCatMessage('');
-    try {
-      const added = await addCategory({
-        id: newCatId.trim(),
-        label: newCatLabel.trim(),
-      });
-      setNewCatLabel('');
-      setNewCatId('');
-      setCatMessage(`'${added.label}' 카테고리가 추가되었습니다.`);
-      setTimeout(() => setCatMessage(''), 3000);
-    } catch (err) {
-      alert(err.message || '카테고리 추가에 실패했습니다.');
-    } finally {
-      setIsCatSubmitting(false);
+
+    let cleanId = newCatId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    if (!cleanId) {
+      cleanId = `cat_${Date.now()}`;
     }
+
+    if (FIXED_CATEGORY_IDS.has(cleanId)) {
+      alert(`'${cleanId}'는 시스템 고정 카테고리로 예약되어 있습니다.`);
+      return;
+    }
+
+    if (customCategories.some((c) => c.id === cleanId)) {
+      alert(`이미 존재하는 카테고리 ID (${cleanId}) 입니다.`);
+      return;
+    }
+
+    const nextList = [
+      ...customCategories,
+      { id: cleanId, label: cleanLabel, order: customCategories.length + 1 },
+    ];
+    setDraftCustomCategories(nextList);
+    setNewCatLabel('');
+    setNewCatId('');
+    setStatusMessage('');
+    setCatMessage(`'${cleanLabel}' 카테고리가 추가 예정에 담겼습니다. [적용하기]를 눌러 반영해 주세요.`);
   };
 
-  // 카테고리 삭제 핸들러 (고정 카테고리 보호)
-  const handleDeleteCategory = async (cat) => {
+  // 카테고리 삭제 핸들러 (즉시 삭제하지 않고 삭제 예정 처리 -> [적용하기] 시 반영)
+  const handleDeleteCategory = (cat) => {
     if (FIXED_CATEGORY_IDS.has(cat.id)) {
       alert('표정, 날씨, 기념일은 기본 고정 카테고리이므로 삭제할 수 없습니다.');
       return;
     }
-    const count = decorations.filter((d) => d.category === cat.id).length;
-    let confirmMsg = `'${cat.label}' (${cat.id}) 카테고리를 삭제하시겠습니까?`;
-    if (count > 0) {
-      confirmMsg += `\n(주의: 해당 카테고리에 속한 에셋이 ${count}개 있습니다.)`;
-    }
-    if (!window.confirm(confirmMsg)) return;
 
-    try {
-      await deleteCategory(cat.id);
-      if (filterCategory === cat.id) {
-        setFilterCategory('all');
-      }
-      setCatMessage(`'${cat.label}' 카테고리가 삭제되었습니다.`);
-      setTimeout(() => setCatMessage(''), 3000);
-    } catch (err) {
-      alert(err.message || '카테고리 삭제에 실패했습니다.');
+    const nextList = customCategories.filter((c) => c.id !== cat.id);
+    setDraftCustomCategories(nextList);
+    if (filterCategory === cat.id) {
+      setFilterCategory('all');
     }
+    setStatusMessage('');
+    setCatMessage(`'${cat.label}' 카테고리가 삭제 예정 상태입니다. [적용하기]를 눌러 반영해 주세요.`);
   };
 
-  // 카테고리 순서 재배치 함수 (customCategories 대상 fromIndex -> toIndex)
-  const reorderCategories = async (fromIndex, toIndex) => {
+  // 삭제 예정 카테고리 개별 복구 핸들러
+  const handleRestoreDeletedCategory = (cat) => {
+    if (!draftCustomCategories) return;
+    if (draftCustomCategories.some((c) => c.id === cat.id)) return;
+    const nextList = [...draftCustomCategories, cat];
+    setDraftCustomCategories(nextList);
+    setStatusMessage('');
+    setCatMessage(`'${cat.label}' 카테고리 삭제가 취소되었습니다.`);
+  };
+
+  // 카테고리 순서 재배치 함수 (즉시 DB 저장하지 않고 로컬 드래프트만 변경 -> [적용하기] 시 반영)
+  const reorderCategories = (fromIndex, toIndex) => {
     if (fromIndex === null || toIndex === null || fromIndex === toIndex) return;
     if (
       fromIndex < 0 ||
@@ -317,14 +360,9 @@ export default function AdminPage({ onBack }) {
     const [moved] = nextList.splice(fromIndex, 1);
     nextList.splice(toIndex, 0, moved);
 
-    setCategories(nextList);
-    try {
-      await updateCategoriesOrder(nextList);
-      setCatMessage(`'${moved.label}' 카테고리 순서가 변경되었습니다.`);
-      setTimeout(() => setCatMessage(''), 2500);
-    } catch (err) {
-      console.error('순서 변경 실패:', err);
-    }
+    setDraftCustomCategories(nextList);
+    setStatusMessage('');
+    setCatMessage(`'${moved.label}' 카테고리 순서가 변경 대기 중입니다. [적용하기]를 눌러 반영해 주세요.`);
   };
 
   // 데스크톱 HTML5 Drag and Drop 핸들러
@@ -434,8 +472,8 @@ export default function AdminPage({ onBack }) {
     }
   };
 
-  // 에셋 목록에서 바로 파일 선택 시 핸들러 (현재 선택된 카테고리로 즉시 자동 업로드)
-  const handleListFileChange = async (e) => {
+  // 에셋 목록에서 파일 선택 시 핸들러 (즉시 업로드하지 않고 추가 예정 목록에 대기 -> [적용하기] 버튼 클릭 시 업로드)
+  const handleListFileChange = (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
 
@@ -443,80 +481,56 @@ export default function AdminPage({ onBack }) {
     const targetCategory =
       filterCategory !== 'all'
         ? filterCategory
-        : categories[0]?.id || 'sticker';
+        : customCategories[0]?.id || 'sticker';
 
-    setIsApplying(true);
-    setStatusMessage(`에셋 ${files.length}개 업로드 중... (0/${files.length})`);
-    let uploadedCount = 0;
+    const stagedItems = files.map((file, idx) => ({
+      tempId: `pending-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+      file,
+      previewUrl: URL.createObjectURL(file),
+      category: targetCategory,
+      name: file.name.replace(/\.[^/.]+$/, ''),
+    }));
 
-    try {
-      await Promise.all(
-        files.map(async (file) => {
-          const defaultName = file.name.replace(/\.[^/.]+$/, '');
-          await uploadDecorationAsset({
-            file,
-            category: targetCategory,
-            name: defaultName,
-          });
-          uploadedCount += 1;
-          setStatusMessage(`에셋 ${files.length}개 업로드 중... (${uploadedCount}/${files.length})`);
-        })
-      );
-      setStatusMessage(`에셋 ${files.length}개 업로드가 완료되었습니다.`);
-      setTimeout(() => setStatusMessage(''), 3000);
-    } catch (err) {
-      console.error('[Admin] 목록 즉시 업로드 실패:', err);
-      setStatusMessage(`업로드 실패: ${err.message || '오류가 발생했습니다.'}`);
-    } finally {
-      setIsApplying(false);
-      if (listFileInputRef.current) {
-        listFileInputRef.current.value = '';
-      }
+    setPendingAdds((prev) => [...stagedItems, ...prev]);
+    setStatusMessage(`에셋 ${files.length}개가 추가 예정 목록에 담겼습니다. [적용하기] 버튼을 눌러 반영해 주세요.`);
+
+    if (listFileInputRef.current) {
+      listFileInputRef.current.value = '';
     }
   };
 
-  // 에셋 목록 전체 삭제 핸들러 (현재 표시된 카테고리 또는 전체 에셋 일괄 영구 삭제)
-  const handleDeleteAllFiltered = async () => {
-    if (filteredDecorations.length === 0) {
-      alert('삭제할 등록된 에셋이 없습니다.');
+  // 에셋 목록 전체 삭제 핸들러 (즉시 영구 삭제하지 않고 전체 삭제 예정으로 대기 -> [적용하기] 버튼 클릭 시 삭제)
+  const handleDeleteAllFiltered = () => {
+    if (filteredDecorations.length === 0 && filteredPendingAdds.length === 0) {
+      alert('삭제할 에셋이 없습니다.');
       return;
     }
 
-    const isFiltered = filterCategory !== 'all';
-    const catName =
-      allCategories.find((c) => c.id === filterCategory)?.label || filterCategory;
-    const confirmMessage = isFiltered
-      ? `'${catName}' 카테고리에 등록된 에셋 ${filteredDecorations.length}개를 모두 삭제하시겠습니까?\n이 작업은 Firestore 및 저장소에서 영구 삭제되며 복구할 수 없습니다.`
-      : `현재 등록된 전체 에셋 ${filteredDecorations.length}개를 모두 삭제하시겠습니까?\n이 작업은 Firestore 및 저장소에서 영구 삭제되며 복구할 수 없습니다.`;
+    // 1) 추가 대기 중이던 항목들은 즉시 대기 목록에서 제거
+    if (filteredPendingAdds.length > 0) {
+      const pendingRemoveIds = new Set(filteredPendingAdds.map((p) => p.tempId));
+      setPendingAdds((prev) => {
+        prev.forEach((item) => {
+          if (pendingRemoveIds.has(item.tempId) && item.previewUrl) {
+            URL.revokeObjectURL(item.previewUrl);
+          }
+        });
+        return prev.filter((item) => !pendingRemoveIds.has(item.tempId));
+      });
+    }
 
-    if (!window.confirm(confirmMessage)) return;
-
-    setIsApplying(true);
-    setStatusMessage(`에셋 ${filteredDecorations.length}개 전체 삭제 중...`);
-
-    try {
-      await deleteMultipleDecorationAssets(filteredDecorations);
-
-      // 대기 중인 수정/삭제 목록에서 제거된 id 정리
-      const deletedIds = new Set(filteredDecorations.map((d) => d.id));
+    // 2) 기존 등록 에셋들은 즉시 삭제하지 않고 pendingDeleteIds에 등록
+    if (filteredDecorations.length > 0) {
       setPendingDeleteIds((prev) => {
         const next = new Set(prev);
-        deletedIds.forEach((id) => next.delete(id));
+        filteredDecorations.forEach((d) => next.add(d.id));
         return next;
       });
-      setPendingUpdates((prev) => {
-        const next = { ...prev };
-        deletedIds.forEach((id) => delete next[id]);
-        return next;
-      });
-
-      setStatusMessage(`에셋 ${filteredDecorations.length}개가 모두 삭제되었습니다.`);
-      setTimeout(() => setStatusMessage(''), 3000);
-    } catch (err) {
-      console.error('[Admin] 전체 삭제 오류:', err);
-      setStatusMessage(`삭제 실패: ${err.message || '오류가 발생했습니다.'}`);
-    } finally {
-      setIsApplying(false);
+      setStatusMessage(
+        `에셋 ${filteredDecorations.length}개가 삭제 예정으로 표시되었습니다. [적용하기] 버튼을 눌러야 최종 삭제됩니다.`
+      );
+    } else {
+      setStatusMessage('추가 예정 에셋이 목록에서 제거되었습니다.');
     }
   };
 
@@ -574,38 +588,49 @@ export default function AdminPage({ onBack }) {
     });
   };
 
-  // 미적용 변경사항 존재 여부 계산
+  // 미적용 변경사항 존재 여부 계산 (에셋 + 카테고리 모두 포함)
   const pendingUpdateIds = Object.keys(pendingUpdates).filter(
     (id) => !pendingDeleteIds.has(id)
   );
   const hasPendingChanges =
+    pendingCategoryDiff.hasChanges ||
     pendingAdds.length > 0 ||
     pendingDeleteIds.size > 0 ||
     pendingUpdateIds.length > 0;
 
-  // [취소] 버튼 핸들러: 모든 대기 중인 추가/수정/삭제 내역 초기화 및 원상복구
+  // [취소] 버튼 핸들러: 모든 대기 중인 카테고리/에셋 변경사항 초기화 및 원상복구
   const handleCancelChanges = () => {
     pendingAdds.forEach((item) => {
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
     });
+    setDraftCustomCategories(null);
     setPendingAdds([]);
     setPendingDeleteIds(new Set());
     setPendingUpdates({});
     if (listFileInputRef.current) {
       listFileInputRef.current.value = '';
     }
-    setStatusMessage('변경사항이 취소되었습니다.');
+    setCatMessage('');
+    setStatusMessage('모든 대기 중인 변경사항이 취소되었습니다.');
   };
 
-  // [적용하기] 버튼 핸들러: 대기 중인 추가(업로드), 수정, 삭제를 일괄 반영
+  // [적용하기] 버튼 핸들러: 대기 중인 카테고리(추가/삭제/순서) 및 에셋(추가/수정/삭제)을 일괄 반영
   const handleApplyChanges = async () => {
     if (!hasPendingChanges) {
       setStatusMessage('적용할 변경사항이 없습니다.');
       return;
     }
 
+    const catOpsCount =
+      pendingCategoryDiff.deleted.length +
+      pendingCategoryDiff.added.length +
+      (pendingCategoryDiff.hasChanges ? 1 : 0);
+
     const totalOps =
-      pendingAdds.length + pendingUpdateIds.length + pendingDeleteIds.size;
+      catOpsCount +
+      pendingAdds.length +
+      pendingUpdateIds.length +
+      pendingDeleteIds.size;
     let completedOps = 0;
     const updateProgress = () => {
       completedOps += 1;
@@ -616,6 +641,24 @@ export default function AdminPage({ onBack }) {
     setStatusMessage(`변경사항을 적용하는 중입니다... (0/${totalOps})`);
 
     try {
+      // 0) 카테고리 변경사항 먼저 일괄 반영 (삭제 -> 추가 -> 최종 순서 저장)
+      if (pendingCategoryDiff.hasChanges && draftCustomCategories) {
+        for (const delCat of pendingCategoryDiff.deleted) {
+          await deleteCategory(delCat.id);
+          updateProgress();
+        }
+        for (const addCat of pendingCategoryDiff.added) {
+          await addCategory({
+            id: addCat.id,
+            label: addCat.label,
+            order: addCat.order,
+          });
+          updateProgress();
+        }
+        await updateCategoriesOrder(draftCustomCategories);
+        updateProgress();
+      }
+
       // 1) 신규 추가 대기 파일 업로드 (첫 번째 항목으로 Storage 가용 여부 확인 후 나머지 병렬 고속 처리)
       if (pendingAdds.length > 0) {
         const [firstItem, ...restItems] = pendingAdds;
@@ -665,13 +708,24 @@ export default function AdminPage({ onBack }) {
       }
 
       const summaryParts = [];
-      if (pendingAdds.length > 0) summaryParts.push(`추가 ${pendingAdds.length}건`);
-      if (pendingUpdateIds.length > 0) summaryParts.push(`수정 ${pendingUpdateIds.length}건`);
-      if (pendingDeleteIds.size > 0) summaryParts.push(`삭제 ${pendingDeleteIds.size}건`);
+      if (pendingCategoryDiff.added.length > 0) {
+        summaryParts.push(`카테고리 추가 ${pendingCategoryDiff.added.length}건`);
+      }
+      if (pendingCategoryDiff.deleted.length > 0) {
+        summaryParts.push(`카테고리 삭제 ${pendingCategoryDiff.deleted.length}건`);
+      }
+      if (pendingCategoryDiff.reordered) {
+        summaryParts.push('카테고리 순서 변경');
+      }
+      if (pendingAdds.length > 0) summaryParts.push(`에셋 추가 ${pendingAdds.length}건`);
+      if (pendingUpdateIds.length > 0) summaryParts.push(`에셋 수정 ${pendingUpdateIds.length}건`);
+      if (pendingDeleteIds.size > 0) summaryParts.push(`에셋 삭제 ${pendingDeleteIds.size}건`);
 
+      setDraftCustomCategories(null);
       setPendingAdds([]);
       setPendingDeleteIds(new Set());
       setPendingUpdates({});
+      setCatMessage('');
       setStatusMessage(`적용 완료 (${summaryParts.join(', ')})`);
     } catch (err) {
       console.error('[Admin] 변경사항 적용 실패:', err);
@@ -955,15 +1009,26 @@ export default function AdminPage({ onBack }) {
         )}
 
       {/* [적용하기 / 취소] 액션 컨트롤 바 (상단 Sticky 고정) */}
-      <section className="admin-action-bar sticky top-0 z-30 border p-4 mb-6 bg-white/95 backdrop-blur-xs shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <section className={`admin-action-bar sticky top-0 z-30 border p-4 mb-6 backdrop-blur-xs shadow-sm flex flex-wrap items-center justify-between gap-3 transition-colors ${
+        hasPendingChanges ? 'bg-amber-50/95 border-amber-400' : 'bg-white/95'
+      }`}>
         <div className="text-sm">
           {hasPendingChanges ? (
-            <span className="font-bold">
-              대기 중인 변경사항: 추가 {pendingAdds.length}건 / 수정{' '}
-              {pendingUpdateIds.length}건 / 삭제 {pendingDeleteIds.size}건
+            <span className="font-bold text-stone-900">
+              적용 대기 중인 변경사항:{' '}
+              {[
+                pendingCategoryDiff.added.length > 0 && `카테고리 추가 ${pendingCategoryDiff.added.length}건`,
+                pendingCategoryDiff.deleted.length > 0 && `카테고리 삭제 ${pendingCategoryDiff.deleted.length}건`,
+                pendingCategoryDiff.reordered && '카테고리 순서 변경',
+                pendingAdds.length > 0 && `에셋 추가 ${pendingAdds.length}건`,
+                pendingUpdateIds.length > 0 && `에셋 수정 ${pendingUpdateIds.length}건`,
+                pendingDeleteIds.size > 0 && `에셋 삭제 ${pendingDeleteIds.size}건`,
+              ]
+                .filter(Boolean)
+                .join(' / ')}
             </span>
           ) : (
-            <span className="text-stone-500">대기 중인 변경사항이 없습니다.</span>
+            <span className="text-stone-500">대기 중인 변경사항이 없습니다. (모든 수정·추가·삭제는 [적용하기] 클릭 시 반영됩니다)</span>
           )}
           {statusMessage && (
             <p
@@ -985,7 +1050,7 @@ export default function AdminPage({ onBack }) {
             type="button"
             onClick={handleCancelChanges}
             disabled={isApplying || !hasPendingChanges}
-            className="px-4 py-2 border border-stone-400 bg-white text-stone-800 text-sm disabled:opacity-40"
+            className="px-4 py-2 border border-stone-400 bg-white text-stone-800 text-sm font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             취소
           </button>
@@ -993,7 +1058,7 @@ export default function AdminPage({ onBack }) {
             type="button"
             onClick={handleApplyChanges}
             disabled={isApplying || !hasPendingChanges}
-            className="px-4 py-2 border border-black bg-black text-white text-sm disabled:opacity-40"
+            className="px-4 py-2 border border-black bg-black text-white text-sm font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {isApplying ? '적용 중...' : '적용하기'}
           </button>
@@ -1045,23 +1110,24 @@ export default function AdminPage({ onBack }) {
           </div>
           <button
             type="submit"
-            disabled={isCatSubmitting || !newCatLabel.trim()}
+            disabled={isApplying || !newCatLabel.trim()}
             className="px-4 py-1.5 border border-black bg-black text-white text-sm font-medium disabled:opacity-40 cursor-pointer"
           >
-            {isCatSubmitting ? '추가 중...' : '+ 카테고리 추가'}
+            + 카테고리 추가
           </button>
         </form>
 
         {/* 추가/삭제 가능한 스티커 하위 카테고리 목록 & 드래그 앤 드롭 순서 변경 */}
         <div>
           <h3 className="text-xs font-semibold text-stone-500 mb-2">
-            스티커 카테고리 목록 ({customCategories.length}개) - 카드를 원하는 위치로 드래그하여 노출 순서를 변경할 수 있습니다
+            스티커 카테고리 목록 ({customCategories.length}개) - 카드를 원하는 위치로 드래그하여 순서를 바꾼 뒤 [적용하기]를 눌러 반영하세요
           </h3>
           <div className="flex flex-wrap gap-2">
             {customCategories.map((cat, index) => {
-              const assetCount = decorations.filter((d) => d.category === cat.id).length;
+              const assetCount = getCategoryCount(cat.id);
               const isDragging = draggedCatIndex === index;
               const isOver = dragOverCatIndex === index && draggedCatIndex !== index;
+              const isPendingAdd = pendingCategoryDiff.added.some((c) => c.id === cat.id);
 
               return (
                 <div
@@ -1075,14 +1141,16 @@ export default function AdminPage({ onBack }) {
                   onTouchStart={() => handleTouchStart(index)}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={handleTouchEnd}
-                  className={`flex items-center gap-1.5 px-3 py-2 bg-stone-100 border rounded text-xs text-stone-800 transition-all select-none cursor-grab active:cursor-grabbing ${
+                  className={`flex items-center gap-1.5 px-3 py-2 border rounded text-xs text-stone-800 transition-all select-none cursor-grab active:cursor-grabbing ${
                     isDragging
-                      ? 'opacity-40 ring-2 ring-stone-400 border-dashed border-stone-500 scale-95'
+                      ? 'opacity-40 ring-2 ring-stone-400 border-dashed border-stone-500 scale-95 bg-stone-100'
                       : isOver
                       ? 'ring-2 ring-black bg-stone-200 border-black scale-105 shadow-sm'
-                      : 'border-stone-300 hover:border-stone-400 hover:bg-stone-50'
+                      : isPendingAdd
+                      ? 'bg-blue-50 border-dashed border-blue-500 text-blue-900'
+                      : 'bg-stone-100 border-stone-300 hover:border-stone-400 hover:bg-stone-50'
                   }`}
-                  title="드래그하여 순서 변경"
+                  title="드래그하여 순서 변경 (적용하기 클릭 시 저장)"
                 >
                   {/* 드래그 손잡이 아이콘 */}
                   <span className="text-stone-400 hover:text-black shrink-0">
@@ -1094,6 +1162,9 @@ export default function AdminPage({ onBack }) {
                     {index + 1}.
                   </span>
 
+                  {isPendingAdd && (
+                    <span className="text-[10px] font-bold text-blue-600 shrink-0">[추가 예정]</span>
+                  )}
                   <span className="font-bold">{cat.label}</span>
                   <span className="text-stone-500">({cat.id})</span>
                   <span className="px-1.5 py-0.5 bg-white border border-stone-200 rounded-full text-[10px] text-stone-600 shrink-0">
@@ -1106,7 +1177,7 @@ export default function AdminPage({ onBack }) {
                       handleDeleteCategory(cat);
                     }}
                     className="text-stone-400 hover:text-red-600 font-bold ml-1 p-0.5 transition cursor-pointer"
-                    title={`${cat.label} 카테고리 삭제`}
+                    title={`${cat.label} 카테고리 삭제 예정 표시`}
                   >
                     ✕
                   </button>
@@ -1114,6 +1185,27 @@ export default function AdminPage({ onBack }) {
               );
             })}
           </div>
+
+          {/* 삭제 예정인 카테고리 목록 (개별 복구 가능) */}
+          {pendingCategoryDiff.deleted.length > 0 && (
+            <div className="mt-3 pt-2.5 border-t border-dashed border-red-200 flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold text-red-600">
+                삭제 예정 카테고리 ([적용하기] 시 삭제됨):
+              </span>
+              {pendingCategoryDiff.deleted.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleRestoreDeletedCategory(cat)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-red-50 border border-dashed border-red-300 text-xs text-red-700 hover:bg-red-100 transition cursor-pointer"
+                  title="클릭하여 삭제 취소 (복구)"
+                >
+                  <span className="line-through font-semibold">{cat.label}</span>
+                  <span className="text-[10px] font-bold underline">복구</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -1239,27 +1331,27 @@ export default function AdminPage({ onBack }) {
               className="flex items-center px-3 py-1.5 border border-black bg-black text-white text-xs font-bold hover:bg-stone-800 transition cursor-pointer disabled:opacity-40"
               title={
                 filterCategory !== 'all'
-                  ? `'${allCategories.find((c) => c.id === filterCategory)?.label || filterCategory}' 카테고리로 바로 업로드`
-                  : '에셋 파일 바로 업로드'
+                  ? `'${allCategories.find((c) => c.id === filterCategory)?.label || filterCategory}' 카테고리에 파일 추가 (적용하기 클릭 시 반영)`
+                  : '에셋 파일 추가 (적용하기 클릭 시 반영)'
               }
             >
               <Upload size={13} className="mr-1.5" />
-              + 파일 바로 업로드
+              + 파일 추가
             </button>
 
             <button
               type="button"
               onClick={handleDeleteAllFiltered}
-              disabled={isApplying || filteredDecorations.length === 0}
+              disabled={isApplying || (filteredDecorations.length === 0 && filteredPendingAdds.length === 0)}
               className="flex items-center px-3 py-1.5 border border-red-500 text-red-600 bg-white hover:bg-red-50 text-xs font-bold transition cursor-pointer disabled:opacity-30 disabled:hover:bg-white"
               title={
                 filterCategory !== 'all'
-                  ? `'${allCategories.find((c) => c.id === filterCategory)?.label || filterCategory}' 카테고리 에셋 전체 삭제`
-                  : '현재 등록된 전체 에셋 삭제'
+                  ? `'${allCategories.find((c) => c.id === filterCategory)?.label || filterCategory}' 카테고리 에셋 전체 삭제 예정 표시`
+                  : '현재 표시된 전체 에셋 삭제 예정 표시'
               }
             >
               <Trash2 size={13} className="mr-1.5" />
-              아이템 전체 지우기 ({filteredDecorations.length}개)
+              아이템 전체 삭제 예정 ({filteredDecorations.length + filteredPendingAdds.length}개)
             </button>
           </div>
         </div>
@@ -1269,7 +1361,7 @@ export default function AdminPage({ onBack }) {
           <p className="text-sm py-4">목록을 불러오는 중입니다...</p>
         ) : filteredPendingAdds.length === 0 && filteredDecorations.length === 0 ? (
           <p className="text-sm text-stone-500 py-8 text-center bg-stone-50 border border-dashed rounded">
-            해당 카테고리에 등록된 에셋이 없습니다. 위의 [+ 파일 바로 업로드] 버튼을 눌러 등록해 주세요.
+            해당 카테고리에 등록된 에셋이 없습니다. 위의 [+ 파일 추가] 버튼을 누른 뒤 [적용하기]를 클릭해 등록해 주세요.
           </p>
         ) : (
           <ul className="admin-asset-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
