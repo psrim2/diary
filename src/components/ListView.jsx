@@ -1021,6 +1021,16 @@ export default function ListView({
     };
   }, [isActive, isReturningFromEditor, savedScrollTop, onRestoreScrollComplete]);
 
+  // 모바일 상단 스티키 헤더(.app-main-header) 높이 계산 헬퍼 (PC에서는 컨테이너 바깥에 있으므로 0)
+  const getStickyHeaderOffset = () => {
+    if (!isMobile()) return 0;
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--app-header-height');
+    const parsed = parseFloat(raw);
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+    const headerEl = document.querySelector('.app-main-header');
+    return headerEl ? Math.round(headerEl.getBoundingClientRect().height) : 0;
+  };
+
   // 컨테이너 내부의 임의 요소(중첩 relative 부모 포함)의 정확한 스크롤 Top 계산 헬퍼
   const getElementScrollTopInContainer = (el, container) => {
     if (!el) return 0;
@@ -1035,14 +1045,11 @@ export default function ListView({
     return elRect.top - containerRect.top + container.scrollTop;
   };
 
-  // 특정 월로 부드럽게 스크롤 이동 헬퍼
-  const scrollToMonthKey = (targetKey, targetYear, targetMonth) => {
-    const targetEl = document.getElementById(`month-group-${targetKey}`);
-    if (targetEl) {
-      const topPos = getElementScrollTopInContainer(targetEl, listContainerRef.current);
-      scrollToPos(Math.max(0, topPos - 10), 'smooth');
-    } else {
-      // 클릭한 달의 일기가 없는 경우: 클릭한 달과 가장 가까운 달 중 일기가 있는 달의 목록으로 이동
+  // 특정 월로 스크롤 이동 헬퍼 (월 헤더가 상단 스티키 영역 바로 아래에 정확히 걸치도록 보정)
+  const scrollToMonthKey = (targetKey, targetYear, targetMonth, { behavior = 'smooth' } = {}) => {
+    let targetGroupEl = document.getElementById(`month-group-${targetKey}`);
+    if (!targetGroupEl) {
+      // 선택한 달의 일기가 없는 경우: 선택한 달과 가장 가까운 달 중 일기가 있는 달의 목록으로 이동
       const availableKeys = Object.keys(groupedByMonth);
       if (availableKeys.length > 0) {
         let closestKey = availableKeys[0];
@@ -1056,13 +1063,17 @@ export default function ListView({
             closestKey = k;
           }
         });
-        const closestEl = document.getElementById(`month-group-${closestKey}`);
-        if (closestEl) {
-          const topPos = getElementScrollTopInContainer(closestEl, listContainerRef.current);
-          scrollToPos(Math.max(0, topPos - 10), 'smooth');
-        }
+        targetGroupEl = document.getElementById(`month-group-${closestKey}`);
       }
     }
+
+    if (!targetGroupEl) return;
+
+    // 이후 월(.is-subsequent-month)의 상단 여유 패딩(pt-8)을 건너뛰고 실제 월 헤더가 바로 보이도록 정렬
+    const monthHeaderEl = targetGroupEl.querySelector('.diary-list-month-header') || targetGroupEl;
+    const topPos = getElementScrollTopInContainer(monthHeaderEl, listContainerRef.current);
+    const stickyOffset = getStickyHeaderOffset();
+    scrollToPos(Math.max(0, Math.round(topPos - stickyOffset)), behavior);
   };
 
   // 오늘 날짜로 부드럽게 스크롤 이동 (오늘 일기가 있으면 해당 카드로, 없으면 이번 달 그룹으로)
@@ -1070,20 +1081,22 @@ export default function ListView({
     const now = new Date();
     const todayDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const todayMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const stickyOffset = getStickyHeaderOffset();
 
-    // 1) 오늘 날짜의 일기 카드가 있는 경우 해당 카드로 직접 스크롤
+    // 1) 오늘 날짜의 일기 카드가 있는 경우 해당 카드로 직접 스크롤 (상단 스티키 헤더 + 월 헤더 높이 보정)
     const todayCardEl = document.getElementById(`diary-card-${todayDateStr}`);
     if (todayCardEl) {
       const cardTop = getElementScrollTopInContainer(todayCardEl, listContainerRef.current);
-      scrollToPos(Math.max(0, cardTop - 70), 'smooth');
+      const monthGroupEl = document.getElementById(`month-group-${todayMonthKey}`);
+      const monthHeaderH = monthGroupEl?.querySelector('.diary-list-month-header')?.getBoundingClientRect()?.height || 76;
+      scrollToPos(Math.max(0, Math.round(cardTop - stickyOffset - monthHeaderH)), 'smooth');
       return;
     }
 
     // 2) 오늘 일기가 없으면 이번 달 헤더로 스크롤
     const todayMonthEl = document.getElementById(`month-group-${todayMonthKey}`);
     if (todayMonthEl) {
-      const topPos = getElementScrollTopInContainer(todayMonthEl, listContainerRef.current);
-      scrollToPos(Math.max(0, topPos - 10), 'smooth');
+      scrollToMonthKey(todayMonthKey, now.getFullYear(), now.getMonth() + 1);
       return;
     }
 
@@ -1102,7 +1115,7 @@ export default function ListView({
     lastScrolledTargetRef.current = null;
 
     const timer = setTimeout(() => {
-      const c = listContainerRef.current;
+      const stickyOffset = getStickyHeaderOffset();
       if (listScrollTrigger.type === 'top') {
         scrollToPos(0, 'smooth');
       } else if (listScrollTrigger.type === 'today') {
@@ -1111,9 +1124,10 @@ export default function ListView({
         const { dateStr, year, monthIdx } = listScrollTrigger;
         const targetCardEl = document.getElementById(`diary-card-${dateStr}`);
         if (targetCardEl) {
-          // getBoundingClientRect 기반의 정확한 절대 위치 계산 (중첩 relative 부모 offset 오류 완벽 해결)
+          const targetMonthKey = `${year}-${String(monthIdx + 1).padStart(2, '0')}`;
+          const monthHeaderH = document.getElementById(`month-group-${targetMonthKey}`)?.querySelector('.diary-list-month-header')?.getBoundingClientRect()?.height || 76;
           const cardTop = getElementScrollTopInContainer(targetCardEl, listContainerRef.current);
-          scrollToPos(Math.max(0, cardTop - 70), 'smooth');
+          scrollToPos(Math.max(0, Math.round(cardTop - stickyOffset - monthHeaderH)), 'smooth');
         } else {
           const targetMonth = monthIdx + 1;
           const targetKey = `${year}-${String(targetMonth).padStart(2, '0')}`;
@@ -1131,14 +1145,14 @@ export default function ListView({
     return () => clearTimeout(timer);
   }, [isActive, listScrollTrigger]);
 
-  // 3) 달력 -> 목록 탭 전환 시 보고 있던 달의 위치로 1회 스크롤 (명시적 트리거가 없을 때만)
+  // 3) 달력 -> 목록 탭 전환 시 보고 있던 달(calendarViewingDate)의 위치로 PC·모바일 동일하게 정확히 스크롤
   useEffect(() => {
     if (!isActive) {
       lastScrolledTargetRef.current = null;
       return;
     }
 
-    // 에디터에서 복귀하는 중이거나 복귀 완료 직후 세션에서는 탭 전환 월 자동 스크롤 금지
+    // 에디터에서 복귀하는 중이거나 명시적 스크롤 트리거가 있을 때는 탭 전환 월 자동 스크롤 생략
     if (isReturningFromEditor || isRestoringScrollRef.current || listScrollTrigger) {
       return;
     }
@@ -1148,17 +1162,40 @@ export default function ListView({
     const targetMonth = targetDate.getMonth() + 1;
     const targetKey = `${targetYear}-${String(targetMonth).padStart(2, '0')}`;
 
-    // 이미 이 월로 스크롤한 적이 있다면 스크롤 재실행하지 않음
+    // 이미 이 월로 최종 스크롤을 완료한 상태라면 중복 실행하지 않음
     if (lastScrolledTargetRef.current === targetKey) return;
-    lastScrolledTargetRef.current = targetKey;
 
-    const timer = setTimeout(() => {
-      if (isReturningFromEditor || isRestoringScrollRef.current) return;
-      scrollToMonthKey(targetKey, targetYear, targetMonth);
-    }, 80);
+    let userInteracted = false;
+    const markUserInteracted = () => { userInteracted = true; };
+    const scrollContainer = listContainerRef.current;
+    window.addEventListener('wheel', markUserInteracted, { passive: true, once: true });
+    window.addEventListener('touchstart', markUserInteracted, { passive: true, once: true });
+    scrollContainer?.addEventListener('wheel', markUserInteracted, { passive: true, once: true });
 
-    return () => clearTimeout(timer);
-  }, [isActive, calendarViewingDate, isReturningFromEditor]);
+    // 초기 마운트 시 개별 카드 높이 측정(ResizeObserver) 완료 타이밍을 감안해 다단계 정밀 위치 보정
+    // (React StrictMode 이중 마운트 시 1차 cleanup에서 취소되더라도 2차 마운트가 정상 실행되도록
+    //  실제 최종 정렬 완료 시점에만 lastScrolledTargetRef를 기록)
+    const alignMonth = (isFinal = false) => {
+      if (userInteracted || isReturningFromEditor || isRestoringScrollRef.current) return;
+      scrollToMonthKey(targetKey, targetYear, targetMonth, { behavior: 'auto' });
+      if (isFinal) {
+        lastScrolledTargetRef.current = targetKey;
+      }
+    };
+
+    const rafId = requestAnimationFrame(() => alignMonth(false));
+    const t1 = setTimeout(() => alignMonth(false), 90);
+    const t2 = setTimeout(() => alignMonth(true), 240);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(t1);
+      clearTimeout(t2);
+      window.removeEventListener('wheel', markUserInteracted);
+      window.removeEventListener('touchstart', markUserInteracted);
+      scrollContainer?.removeEventListener('wheel', markUserInteracted);
+    };
+  }, [isActive, calendarViewingDate, isReturningFromEditor, listScrollTrigger]);
 
   // 다이어리 카드 클릭 시 현재 리스트의 스크롤 위치를 저장한 뒤 에디터로 진입
   const handleSelectCard = (diary) => {
@@ -1287,8 +1324,8 @@ export default function ListView({
                   isFirstMonth ? 'is-first-month' : 'is-subsequent-month pt-8 sm:pt-10'
                 } relative`}
               >
-                {/* 8. 목록 월, 년도 영문 표기 sticky: z-30 및 불투명 종이 배경(app-paper-bg)으로 카드 스크롤 시 최상위 고정 유지 */}
-                <div className="diary-list-month-header sticky top-0 z-30 app-paper-bg pt-3.5 pb-0 -mx-4 px-6">
+                {/* 8. 목록 월, 년도 영문 표기 sticky: 모바일은 상단 스티키 헤더 바로 아래(--app-header-height), PC는 스크롤 영역 최상단(lg:top-0) 고정 */}
+                <div className="diary-list-month-header sticky top-[var(--app-header-height,0px)] lg:top-0 z-30 app-paper-bg pt-3.5 pb-0 -mx-4 px-6">
                   <div className="diary-list-month-header-inner flex items-end justify-between">
                     <div className="diary-list-month-number text-5xl sm:text-6xl font-black text-black leading-none tracking-tight select-none">
                       {group.month}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Menu, LayoutGrid } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 import SideMenuDrawer from './SideMenuDrawer';
@@ -21,6 +21,28 @@ export default function Header({
   onToggleThumbnailView,
 }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const headerRef = useRef(null);
+
+  // 상단 헤더 실제 높이를 CSS 변수(--app-header-height)에 동기화
+  // -> 모바일 목록 뷰(window 스크롤)에서 월 스티키 헤더가 상단 헤더 바로 아래에 정확히 붙도록 보장
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el || typeof document === 'undefined') return;
+    const syncHeaderHeight = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      if (h > 0) {
+        document.documentElement.style.setProperty('--app-header-height', `${h}px`);
+      }
+    };
+    syncHeaderHeight();
+    const ro = new ResizeObserver(syncHeaderHeight);
+    ro.observe(el);
+    window.addEventListener('resize', syncHeaderHeight);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', syncHeaderHeight);
+    };
+  }, [currentView, diaryName]);
 
   const handleChangeDiaryName = (nextName) => {
     const trimmed = String(nextName || '').trim();
@@ -30,7 +52,12 @@ export default function Header({
   };
 
   return (
-    <header className="app-main-header px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 bg-transparent">
+    <header
+      ref={headerRef}
+      className={`app-main-header px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 ${
+        currentView === 'list' ? 'sticky top-0 z-40 app-paper-bg' : 'bg-transparent'
+      }`}
+    >
       {/* 1. 최상단: [맨 왼쪽 3선(☰) 메뉴 버튼] ── [타이틀 (한 줄 표기, 변경은 좌측 메뉴 > 설정에서 진행)] */}
       <div className="app-header-top-row flex items-center justify-between">
         <div className="app-header-brand flex items-center flex-1 min-w-0">

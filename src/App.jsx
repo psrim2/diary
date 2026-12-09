@@ -963,7 +963,7 @@ function DiaryMainApp({ onOpenAdmin }) {
       {/* 모바일 상단 인디케이터(상태바)와 종이 질감 배경 사이 경계를 자연스럽게 녹이는 상단 페더링 그라데이션 */}
       <div
         aria-hidden="true"
-        className="ios-indicator-top-feather fixed top-0 left-0 right-0 z-[35] pointer-events-none lg:hidden"
+        className="ios-indicator-top-feather fixed top-0 left-0 right-0 z-[45] pointer-events-none lg:hidden"
         style={{
           height: 'calc(env(safe-area-inset-top, 0px) + 18px)',
           background:
@@ -994,6 +994,12 @@ function DiaryMainApp({ onOpenAdmin }) {
             <Header
               currentView={currentView === 'editor' ? (previousView || 'calendar') : currentView}
               setCurrentView={(view) => {
+                if (view === 'list') {
+                  // 달력 → 목록 탭 전환 시 이전의 낡은 스크롤 트리거/에디터 복귀 플래그를 초기화하여
+                  // 달력에서 보던 월(calendarViewingDate)로 정확히 이동하도록 보장 (PC/모바일 동일)
+                  setIsReturningFromEditor(false);
+                  setListScrollTrigger(null);
+                }
                 setCurrentView(view);
                 setPreviousView(view);
               }}

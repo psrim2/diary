@@ -143,7 +143,7 @@ export default function SideMenuDrawer({
   // 오직 관리자 계정(psrim2@gmail.com)에게만 관리자 페이지 노출
   const isAdmin = !!user && (user.email || '').trim().toLowerCase() === ADMIN_EMAIL.trim().toLowerCase();
 
-  return (
+  return createPortal(
     <>
       {/* 1. 배경 어두운 딤드 오버레이 */}
       <div
@@ -566,13 +566,13 @@ export default function SideMenuDrawer({
       )}
 
       {/* 4. 플로팅 토스트 알림 (공유 링크 복사 등) */}
-      {toastMessage && createPortal(
+      {toastMessage && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[120] bg-neutral-900/95 text-white text-xs font-medium py-2 px-4 rounded-full shadow-lg backdrop-blur-xs animate-fadeIn flex items-center space-x-2 pointer-events-none">
           <Check size={14} className="text-emerald-400 shrink-0" strokeWidth={2.5} />
           <span>{toastMessage}</span>
-        </div>,
-        document.body
+        </div>
       )}
-    </>
+    </>,
+    document.body
   );
 }

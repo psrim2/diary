@@ -672,7 +672,9 @@ export default function CalendarView({
           initialYear={yearViewYear}
           diaries={diaries}
           onSelectMonth={(y, mIdx) => {
-            setCurrentDate(new Date(y, mIdx, 1));
+            const nextDate = new Date(y, mIdx, 1);
+            onMonthChange?.(nextDate);
+            setCurrentDate(nextDate);
             setIsYearViewOpen(false);
           }}
           onSelectDiary={(d) => {
