@@ -306,6 +306,14 @@
 
 /* 3-4. 달력 스티커 슬롯 */
 .calendar-sticker-slot {}
+
+/* 3-5. 전체 달력 (연간 달력 모달) */
+.yearly-calendar-modal {}
+.yearly-month-divider {}
+.yearly-day-number {}
+.yearly-summary-footer {}
+.yearly-stat-holidays {}
+.yearly-stat-diaries {}
 .calendar-sticker-slot.slot-has-image {}
 .calendar-sticker-slot.slot-has-emoji {}
 .calendar-sticker-slot.slot-has-dot {}

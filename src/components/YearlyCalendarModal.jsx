@@ -95,9 +95,12 @@ export default function YearlyCalendarModal({
     return map;
   }, [diaries]);
 
-  // 12개월 날짜 계산
-  const yearMonths = useMemo(() => {
-    return Array.from({ length: 12 }, (_, monthIdx) => {
+  // 12개월 날짜 계산 및 한 해 휴일/기록 카운팅 집계
+  const { yearMonths, holidayCount, diaryCount } = useMemo(() => {
+    let totalHolidays = 0;
+    let totalDiaries = 0;
+
+    const months = Array.from({ length: 12 }, (_, monthIdx) => {
       const firstDayOfWeek = new Date(currentYear, monthIdx, 1).getDay();
       const daysCount = new Date(currentYear, monthIdx + 1, 0).getDate();
 
@@ -107,10 +110,20 @@ export default function YearlyCalendarModal({
       }
       for (let d = 1; d <= daysCount; d++) {
         const dateStr = `${currentYear}-${String(monthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayOfWeek = (firstDayOfWeek + d - 1) % 7;
+        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+        const isPublicHoliday = !!getKoreanHoliday(dateStr);
+        const isHolidayOrWeekend = isWeekend || isPublicHoliday;
+        const diary = diaryByDateMap.get(dateStr);
+
+        if (isHolidayOrWeekend) totalHolidays += 1;
+        if (diary) totalDiaries += 1;
+
         cells.push({
           day: d,
           dateStr,
-          diary: diaryByDateMap.get(dateStr),
+          diary,
+          isHolidayOrWeekend,
         });
       }
       return {
@@ -120,13 +133,19 @@ export default function YearlyCalendarModal({
         cells,
       };
     });
+
+    return {
+      yearMonths: months,
+      holidayCount: totalHolidays,
+      diaryCount: totalDiaries,
+    };
   }, [currentYear, diaryByDateMap]);
 
   if (!isOpen) return null;
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex flex-col justify-start app-paper-bg text-black px-6 pb-6 select-none overflow-hidden h-[100dvh] animate-fadeIn"
+      className="yearly-calendar-modal fixed inset-0 z-50 flex flex-col justify-start app-paper-bg text-black px-6 pb-4 select-none overflow-hidden h-[100dvh] animate-fadeIn"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -189,11 +208,11 @@ export default function YearlyCalendarModal({
       {/* 12개월 3열 x 4행 그리드: 달력 시작 위의 마진값(marginTop)을 아래 달간의 세로 gap(rowGap)과 100% 동일하게 일치 */}
       <div 
         style={{
-          '--month-gap': 'clamp(14px, 2.2vh, 22px)',
+          '--month-gap': 'clamp(12px, 2vh, 20px)',
           rowGap: 'var(--month-gap)',
           marginTop: 'var(--month-gap)',
         }}
-        className="w-full grid grid-cols-3 gap-x-4 sm:gap-x-6 overflow-hidden select-none"
+        className="w-full flex-1 min-h-0 grid grid-cols-3 content-start gap-x-4 sm:gap-x-6 overflow-y-auto no-scrollbar select-none"
       >
         {yearMonths.map((m) => (
           <div 
@@ -207,12 +226,12 @@ export default function YearlyCalendarModal({
             className="flex flex-col justify-start cursor-pointer group"
             title={`${m.monthIdx + 1}월 달력으로 이동`}
           >
-            {/* 월 번호 (01, 02, ...) + 아래 가로 라인 */}
+            {/* 월 번호 (01, 02, ...) + 아래 1px 가로 라인 */}
             <div className="select-none">
               <div className="text-sm sm:text-base font-black text-black group-hover:opacity-75 transition-opacity">
                 {String(m.monthIdx + 1).padStart(2, '0')}
               </div>
-              <div className="w-full h-[1.5px] bg-black mt-0.5 mb-1" />
+              <div className="yearly-month-divider w-full h-[1px] bg-black mt-0.5 mb-1" />
             </div>
 
             {/* 7열 날짜 그리드 (S M T W T F S 순서, 요일 라벨 없이 날짜 직결) */}
@@ -223,10 +242,7 @@ export default function YearlyCalendarModal({
                 }
 
                 const isCellToday = c.dateStr === localTodayStr;
-                const colDayOfWeek = cIdx % 7;
-                const isCellWeekend = colDayOfWeek === 0 || colDayOfWeek === 6;
-                const isCellHoliday = !!getKoreanHoliday(c.dateStr);
-                const isHolidayOrWeekend = isCellWeekend || isCellHoliday;
+                const isHolidayOrWeekend = c.isHolidayOrWeekend;
                 const hasDiary = !!c.diary;
 
                 return (
@@ -251,7 +267,7 @@ export default function YearlyCalendarModal({
                         {hasDiary ? (
                           <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-black block select-none shrink-0" />
                         ) : (
-                          <span className="font-bold text-[9px] sm:text-[10px] leading-none text-black select-none">
+                          <span className="yearly-day-number font-bold text-[10px] sm:text-[11px] tracking-[-0.05em] leading-none text-black select-none">
                             {c.day}
                           </span>
                         )}
@@ -262,7 +278,7 @@ export default function YearlyCalendarModal({
                         title={`${c.dateStr} 일기 있음`}
                       />
                     ) : (
-                      <span className={`text-[9px] sm:text-[10px] font-bold leading-none ${isHolidayOrWeekend ? 'text-[#ff6b00]' : 'text-black'}`}>
+                      <span className={`yearly-day-number text-[10px] sm:text-[11px] tracking-[-0.05em] font-bold leading-none ${isHolidayOrWeekend ? 'text-[#ff6b00]' : 'text-black'}`}>
                         {c.day}
                       </span>
                     )}
@@ -272,6 +288,21 @@ export default function YearlyCalendarModal({
             </div>
           </div>
         ))}
+      </div>
+
+      {/* 맨 하단 연간 요약 카운팅: 한 해 휴일 갯수 & 기록 갯수 */}
+      <div className="yearly-summary-footer w-full shrink-0 pt-3 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] mt-2 border-t border-black/10 flex items-center justify-center gap-6 select-none">
+        <div className="yearly-stat-holidays flex items-center gap-1.5 text-xs sm:text-sm">
+          <span className="w-2 h-2 rounded-full bg-[#ff6b00] shrink-0" />
+          <span className="text-neutral-500 font-medium">휴일</span>
+          <span className="font-extrabold text-black tabular-nums">{holidayCount}일</span>
+        </div>
+        <div className="w-[1px] h-3 bg-black/15 shrink-0" />
+        <div className="yearly-stat-diaries flex items-center gap-1.5 text-xs sm:text-sm">
+          <span className="w-2.5 h-2.5 rounded-full border-[2px] border-black shrink-0" />
+          <span className="text-neutral-500 font-medium">기록</span>
+          <span className="font-extrabold text-black tabular-nums">{diaryCount}개</span>
+        </div>
       </div>
     </div>
   );
