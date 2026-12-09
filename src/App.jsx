@@ -5,7 +5,7 @@ import ListView from './components/ListView';
 import DiaryCanvas from './components/DiaryCanvas';
 import AdminPage from './components/AdminPage';
 import YearlyCalendarModal from './components/YearlyCalendarModal';
-import { INITIAL_DIARIES } from './constants';
+import { INITIAL_DIARIES, DEFAULT_EDITOR_PREFS } from './constants';
 import { resolveStickerImage, upgradePresetSvgUrl } from './utils/canvasLayers';
 import { triggerHaptic } from './utils/haptics';
 import {
@@ -19,6 +19,7 @@ import {
   syncLocalDiariesToCloud,
   subscribeToUserSettings,
   saveDiaryNameToCloud,
+  saveUserSettingsToCloud,
   fetchUserDiariesOnce,
   reconnectFirebaseNetwork,
   fetchDecorationsOnce,
@@ -345,6 +346,21 @@ function DiaryMainApp({ onOpenAdmin }) {
     return saved;
   });
 
+  // 기본 에디터 설정 (글상자 기본 글꼴/크기, 일기 기본 속지 배경)
+  const [editorPrefs, setEditorPrefs] = useState(() => {
+    try {
+      const saved = localStorage.getItem('analog_diary_editor_prefs');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...DEFAULT_EDITOR_PREFS,
+          ...(parsed && typeof parsed === 'object' ? parsed : {}),
+        };
+      }
+    } catch (e) {}
+    return { ...DEFAULT_EDITOR_PREFS };
+  });
+
   // Firebase 인증 및 클라우드 동기화 상태 (새로고침 시에도 즉시 자동로그인 상태 유지)
   const [user, setUser] = useState(() => {
     const cached = localStorage.getItem('analog_diary_auth_user');
@@ -576,13 +592,33 @@ function DiaryMainApp({ onOpenAdmin }) {
       }
     );
 
-    // 클라우드 다이어리 이름 설정 실시간 구독
+    // 클라우드 사용자 설정 실시간 구독 (다이어리 이름, 기본 글꼴/크기, 기본 속지 배경)
     unsubscribeSettings = subscribeToUserSettings(user.uid, (settings) => {
       if (settings?.diaryName) {
         setDiaryName(settings.diaryName);
         try {
           localStorage.setItem('analog_diary_name', settings.diaryName);
         } catch (e) {}
+      }
+      if (
+        settings &&
+        (settings.defaultFontFamily ||
+          settings.defaultFontSize ||
+          settings.defaultPaperStyle)
+      ) {
+        setEditorPrefs((prev) => {
+          const next = {
+            ...DEFAULT_EDITOR_PREFS,
+            ...prev,
+            ...(settings.defaultFontFamily ? { defaultFontFamily: settings.defaultFontFamily } : {}),
+            ...(typeof settings.defaultFontSize === 'number' ? { defaultFontSize: settings.defaultFontSize } : {}),
+            ...(settings.defaultPaperStyle ? { defaultPaperStyle: settings.defaultPaperStyle } : {}),
+          };
+          try {
+            localStorage.setItem('analog_diary_editor_prefs', JSON.stringify(next));
+          } catch (e) {}
+          return next;
+        });
       }
     });
 
@@ -775,11 +811,13 @@ function DiaryMainApp({ onOpenAdmin }) {
       setSelectedDiary(null);
       setCurrentView('calendar');
       setDiaryName('Diary');
+      setEditorPrefs({ ...DEFAULT_EDITOR_PREFS });
       try {
         localStorage.removeItem('analog_diary_auth_user');
         localStorage.removeItem('analog_diaries');
         localStorage.removeItem('analog_diary_entries');
         localStorage.removeItem('analog_diary_name');
+        localStorage.removeItem('analog_diary_editor_prefs');
       } catch (e) {}
     }
   };
@@ -799,6 +837,30 @@ function DiaryMainApp({ onOpenAdmin }) {
     }
   };
 
+  // 기본 에디터 설정 변경 핸들러 (글꼴/크기/속지 배경 - 로컬 + 클라우드 동시 반영)
+  const handleUpdateEditorPrefs = async (partialPrefs) => {
+    if (!partialPrefs || typeof partialPrefs !== 'object') return;
+    let mergedPrefs;
+    setEditorPrefs((prev) => {
+      mergedPrefs = {
+        ...DEFAULT_EDITOR_PREFS,
+        ...prev,
+        ...partialPrefs,
+      };
+      try {
+        localStorage.setItem('analog_diary_editor_prefs', JSON.stringify(mergedPrefs));
+      } catch (e) {}
+      return mergedPrefs;
+    });
+    if (user) {
+      try {
+        await saveUserSettingsToCloud(user.uid, partialPrefs);
+      } catch (err) {
+        console.error('[Firestore] 기본 에디터 설정 저장 오류:', err);
+      }
+    }
+  };
+
   // 새 일기 작성 시작 (기본값: 실제 오늘 날짜)
   const handleNewDiary = (targetDate = getTodayDateStr()) => {
     setPageTurnDirection(null);
@@ -813,7 +875,7 @@ function DiaryMainApp({ onOpenAdmin }) {
         date: targetDate,
         title: '',
         weather: '',
-        paperStyle: 'lined',
+        paperStyle: editorPrefs.defaultPaperStyle || 'lined',
         thumbnailMood: '',
         textBlocks: [],
         stickers: [],
@@ -932,7 +994,7 @@ function DiaryMainApp({ onOpenAdmin }) {
         date: remainingDate,
         title: '',
         weather: '',
-        paperStyle: 'lined',
+        paperStyle: editorPrefs.defaultPaperStyle || 'lined',
         thumbnailMood: '',
         textBlocks: [],
         stickers: [],
@@ -1016,13 +1078,13 @@ function DiaryMainApp({ onOpenAdmin }) {
       date: todayStr,
       title: '',
       weather: '',
-      paperStyle: 'lined',
+      paperStyle: editorPrefs.defaultPaperStyle || 'lined',
       thumbnailMood: '',
       textBlocks: [],
       stickers: [],
       strokes: []
     };
-  }, [selectedDiary, diaries]);
+  }, [selectedDiary, diaries, editorPrefs.defaultPaperStyle]);
 
   const isListView = currentView === 'list';
 
@@ -1076,6 +1138,8 @@ function DiaryMainApp({ onOpenAdmin }) {
               onGoToToday={handleGoToToday}
               diaryName={diaryName}
               setDiaryName={handleUpdateDiaryName}
+              editorPrefs={editorPrefs}
+              onUpdateEditorPrefs={handleUpdateEditorPrefs}
               user={user}
               isAuthLoading={isAuthLoading}
               isSyncing={isSyncing}
@@ -1147,6 +1211,7 @@ function DiaryMainApp({ onOpenAdmin }) {
             diary={activeEditorDiary}
             diaryName={diaryName}
             diaries={diaries}
+            editorPrefs={editorPrefs}
             initialViewMode={isViewMode}
             pageTurnDirection={pageTurnDirection}
             onNavigateDiary={handleNavigateDiary}

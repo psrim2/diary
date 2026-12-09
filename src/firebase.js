@@ -465,6 +465,24 @@ export async function saveDiaryNameToCloud(uid, diaryName) {
   );
 }
 
+/**
+ * 9-2. 사용자 기본 작성 설정(기본 글꼴·크기·속지 배경 등) 클라우드 저장
+ * 경로: users/{uid}/settings/profile
+ */
+export async function saveUserSettingsToCloud(uid, partialSettings) {
+  if (!isFirebaseConfigured || !db || !uid || !partialSettings) return;
+
+  const profileRef = doc(db, 'users', uid, 'settings', 'profile');
+  await setDoc(
+    profileRef,
+    {
+      ...partialSettings,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
 // 로컬 캐시 키 및 Storage 가용 상태 플래그
 const LOCAL_DECORATIONS_KEY = 'analog_diary_decorations_cache';
 let isStorageBucketAvailable = true;

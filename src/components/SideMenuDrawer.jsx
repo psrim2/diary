@@ -12,9 +12,12 @@ import {
   Shield,
   ChevronRight,
   Edit3,
+  Type,
+  FileText,
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 import { ADMIN_EMAIL } from '../firebase';
+import { FONTS, FONT_SIZES, PAPER_STYLES, DEFAULT_EDITOR_PREFS } from '../constants';
 import { restoreIOSChromeAfterKeyboard, refreshIOSStatusBarTint } from '../utils/iosViewport';
 
 // 화면 한 줄 표기를 위한 시각적 문자 길이 계산 (한글/전각 1.5, 영문/숫자/공백 1)
@@ -43,13 +46,26 @@ export default function SideMenuDrawer({
   onLogin,
   onLogout,
   onOpenAdmin,
+  editorPrefs = DEFAULT_EDITOR_PREFS,
+  onUpdateEditorPrefs,
 }) {
   const [isVersionModalOpen, setIsVersionModalOpen] = useState(false);
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
+  const [isFontPrefModalOpen, setIsFontPrefModalOpen] = useState(false);
+  const [isPaperPrefModalOpen, setIsPaperPrefModalOpen] = useState(false);
   const [tempDiaryName, setTempDiaryName] = useState(diaryName || '');
+  const [tempFontFamily, setTempFontFamily] = useState(editorPrefs?.defaultFontFamily || DEFAULT_EDITOR_PREFS.defaultFontFamily);
+  const [tempFontSize, setTempFontSize] = useState(editorPrefs?.defaultFontSize || DEFAULT_EDITOR_PREFS.defaultFontSize);
+  const [tempPaperStyle, setTempPaperStyle] = useState(editorPrefs?.defaultPaperStyle || DEFAULT_EDITOR_PREFS.defaultPaperStyle);
   const [toastMessage, setToastMessage] = useState(null);
   const renameInputRef = useRef(null);
   const prevOpenRef = useRef(isOpen);
+
+  const currentFontObj =
+    FONTS.find((f) => f.family === (editorPrefs?.defaultFontFamily || DEFAULT_EDITOR_PREFS.defaultFontFamily)) || FONTS[0];
+  const currentFontSize = Number(editorPrefs?.defaultFontSize) || DEFAULT_EDITOR_PREFS.defaultFontSize;
+  const currentPaperObj =
+    PAPER_STYLES.find((p) => p.id === (editorPrefs?.defaultPaperStyle || DEFAULT_EDITOR_PREFS.defaultPaperStyle)) || PAPER_STYLES[1];
 
   // 사이드바가 닫힐 때 iOS 상태바/인디케이터 색상이 어둡게 남지 않도록 복원
   useEffect(() => {
@@ -79,6 +95,12 @@ export default function SideMenuDrawer({
       if (e.key === 'Escape' && isOpen) {
         if (isRenameModalOpen) {
           closeRenameModal();
+        } else if (isFontPrefModalOpen) {
+          setIsFontPrefModalOpen(false);
+          refreshIOSStatusBarTint();
+        } else if (isPaperPrefModalOpen) {
+          setIsPaperPrefModalOpen(false);
+          refreshIOSStatusBarTint();
         } else if (isVersionModalOpen) {
           setIsVersionModalOpen(false);
           refreshIOSStatusBarTint();
@@ -89,7 +111,7 @@ export default function SideMenuDrawer({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isVersionModalOpen, isRenameModalOpen, onClose]);
+  }, [isOpen, isVersionModalOpen, isRenameModalOpen, isFontPrefModalOpen, isPaperPrefModalOpen, onClose]);
 
   // 토스트 메시지 2.5초 후 자동 숨김
   useEffect(() => {
@@ -280,6 +302,55 @@ export default function SideMenuDrawer({
                     <div className="text-xs font-bold">다이어리명 변경</div>
                     <div className="text-[10px] text-neutral-400 truncate max-w-[165px]">
                       {diaryName || 'My Analog Diary'}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={14} className="text-neutral-300 group-hover:text-neutral-500 shrink-0" />
+              </button>
+
+              {/* 기본 글꼴 · 크기 설정 */}
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setTempFontFamily(editorPrefs?.defaultFontFamily || DEFAULT_EDITOR_PREFS.defaultFontFamily);
+                  setTempFontSize(Number(editorPrefs?.defaultFontSize) || DEFAULT_EDITOR_PREFS.defaultFontSize);
+                  setIsFontPrefModalOpen(true);
+                }}
+                className="side-menu-font-pref-btn w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 transition active:scale-98 text-left text-neutral-700 group cursor-pointer"
+              >
+                <div className="flex items-center space-x-3 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-neutral-100 group-hover:bg-neutral-200/80 text-neutral-600 flex items-center justify-center transition shrink-0">
+                    <Type size={16} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold">기본 글꼴 · 크기</div>
+                    <div className="text-[10px] text-neutral-400 truncate max-w-[165px]">
+                      {currentFontObj.name} · {currentFontSize}px
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight size={14} className="text-neutral-300 group-hover:text-neutral-500 shrink-0" />
+              </button>
+
+              {/* 기본 속지 배경 설정 */}
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setTempPaperStyle(editorPrefs?.defaultPaperStyle || DEFAULT_EDITOR_PREFS.defaultPaperStyle);
+                  setIsPaperPrefModalOpen(true);
+                }}
+                className="side-menu-paper-pref-btn w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 transition active:scale-98 text-left text-neutral-700 group cursor-pointer"
+              >
+                <div className="flex items-center space-x-3 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-neutral-100 group-hover:bg-neutral-200/80 text-neutral-600 flex items-center justify-center transition shrink-0">
+                    <FileText size={16} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold">기본 속지 배경</div>
+                    <div className="text-[10px] text-neutral-400 truncate max-w-[165px]">
+                      {currentPaperObj.name} ({currentPaperObj.desc})
                     </div>
                   </div>
                 </div>
@@ -505,6 +576,229 @@ export default function SideMenuDrawer({
                 </button>
               </div>
             </form>
+          </div>,
+          document.body
+        );
+      })()}
+
+      {/* 2.6. 기본 글꼴 · 크기 설정 모달 */}
+      {isFontPrefModalOpen && (() => {
+        const previewFontObj = FONTS.find((f) => f.family === tempFontFamily) || FONTS[0];
+        const previewWeight = previewFontObj?.weight || (tempFontFamily.includes('Paperlogy') ? 600 : 'normal');
+        const closeFontModal = () => {
+          setIsFontPrefModalOpen(false);
+          refreshIOSStatusBarTint();
+        };
+
+        return createPortal(
+          <div
+            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/45 p-4 overflow-y-auto overscroll-contain animate-fadeIn"
+            onClick={closeFontModal}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="diary-font-pref-modal bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-neutral-200 p-5 sm:p-6 flex flex-col"
+            >
+              <h3 className="text-base sm:text-lg font-black text-black tracking-tight text-center">
+                기본 글꼴 · 크기
+              </h3>
+              <p className="text-[11px] text-neutral-500 mt-1 text-center">
+                새 글상자 추가 시 기본으로 적용되는 글꼴과 크기입니다.
+              </p>
+
+              {/* 실시간 미리보기 */}
+              <div className="mt-4 rounded-2xl border border-neutral-200/80 app-paper-bg px-4 py-3.5 min-h-[72px] flex items-center justify-center overflow-hidden">
+                <p
+                  style={{
+                    fontFamily: tempFontFamily,
+                    fontWeight: previewWeight,
+                    fontSize: `${tempFontSize}px`,
+                    lineHeight: 1.5,
+                  }}
+                  className="text-neutral-900 text-center break-keep"
+                >
+                  오늘의 하루를 기록해 보세요.
+                </p>
+              </div>
+
+              {/* 글꼴 선택 */}
+              <div className="mt-4">
+                <div className="text-[11px] font-bold text-neutral-500 mb-2 px-0.5">글꼴 종류</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {FONTS.map((f) => {
+                    const active = tempFontFamily === f.family;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setTempFontFamily(f.family);
+                        }}
+                        style={{
+                          fontFamily: f.family,
+                          fontWeight: f.weight || 'normal',
+                        }}
+                        className={`px-3 py-2 rounded-xl border text-xs sm:text-sm transition cursor-pointer flex items-center justify-between ${
+                          active
+                            ? 'bg-black text-white border-black shadow-xs'
+                            : 'bg-neutral-50 text-neutral-800 border-neutral-200/80 hover:border-neutral-400'
+                        }`}
+                      >
+                        <span className="truncate">{f.name}</span>
+                        {active && <Check size={13} strokeWidth={2.6} className="shrink-0 ml-1" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 글자 크기 선택 */}
+              <div className="mt-4">
+                <div className="text-[11px] font-bold text-neutral-500 mb-2 px-0.5">글자 크기</div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {FONT_SIZES.map((sz) => {
+                    const active = Number(tempFontSize) === sz;
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          setTempFontSize(sz);
+                        }}
+                        className={`py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                          active
+                            ? 'bg-black text-white border-black shadow-xs'
+                            : 'bg-neutral-50 text-neutral-700 border-neutral-200/80 hover:border-neutral-400'
+                        }`}
+                      >
+                        {sz}px
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center space-x-2.5 w-full mt-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    closeFontModal();
+                  }}
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-neutral-200 bg-neutral-100 hover:bg-neutral-200 active:scale-95 text-neutral-700 text-xs font-bold transition cursor-pointer"
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onUpdateEditorPrefs?.({
+                      defaultFontFamily: tempFontFamily,
+                      defaultFontSize: Number(tempFontSize),
+                    });
+                    closeFontModal();
+                    showToast('기본 글꼴·크기가 저장되었습니다!');
+                  }}
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-black hover:bg-neutral-800 active:scale-95 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  적용하기
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        );
+      })()}
+
+      {/* 2.7. 기본 속지 배경 설정 모달 */}
+      {isPaperPrefModalOpen && (() => {
+        const closePaperModal = () => {
+          setIsPaperPrefModalOpen(false);
+          refreshIOSStatusBarTint();
+        };
+
+        return createPortal(
+          <div
+            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/45 p-4 overflow-y-auto overscroll-contain animate-fadeIn"
+            onClick={closePaperModal}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="diary-paper-pref-modal bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-neutral-200 p-5 sm:p-6 flex flex-col"
+            >
+              <h3 className="text-base sm:text-lg font-black text-black tracking-tight text-center">
+                기본 속지 배경
+              </h3>
+              <p className="text-[11px] text-neutral-500 mt-1 text-center">
+                새 일기 작성 시 기본으로 적용되는 종이 배경입니다.
+              </p>
+
+              <div className="grid grid-cols-2 gap-2.5 mt-4">
+                {PAPER_STYLES.map((style) => {
+                  const active = tempPaperStyle === style.id;
+                  return (
+                    <button
+                      key={style.id}
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        setTempPaperStyle(style.id);
+                      }}
+                      className={`relative flex flex-col rounded-2xl border-2 p-2.5 transition-all text-left cursor-pointer ${
+                        active
+                          ? 'border-black ring-2 ring-black/10 bg-neutral-50/60 shadow-xs'
+                          : 'border-neutral-200/80 hover:border-neutral-300 bg-white'
+                      }`}
+                    >
+                      <div className="w-full h-16 rounded-xl border border-neutral-200/70 app-paper-bg overflow-hidden mb-2">
+                        <div className={`w-full h-full ${style.class}`} />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-xs font-bold text-neutral-900">{style.name}</div>
+                          <div className="text-[10px] text-neutral-400">{style.desc}</div>
+                        </div>
+                        {active && (
+                          <div className="w-5 h-5 rounded-full bg-black text-white flex items-center justify-center shrink-0">
+                            <Check size={12} strokeWidth={2.6} />
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center space-x-2.5 w-full mt-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    closePaperModal();
+                  }}
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-neutral-200 bg-neutral-100 hover:bg-neutral-200 active:scale-95 text-neutral-700 text-xs font-bold transition cursor-pointer"
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onUpdateEditorPrefs?.({
+                      defaultPaperStyle: tempPaperStyle,
+                    });
+                    closePaperModal();
+                    showToast('기본 속지 배경이 저장되었습니다!');
+                  }}
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-black hover:bg-neutral-800 active:scale-95 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  적용하기
+                </button>
+              </div>
+            </div>
           </div>,
           document.body
         );

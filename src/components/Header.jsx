@@ -19,6 +19,8 @@ export default function Header({
   onOpenAdmin,
   isThumbnailView,
   onSelectListMode,
+  editorPrefs,
+  onUpdateEditorPrefs,
 }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const headerRef = useRef(null);
@@ -177,6 +179,8 @@ export default function Header({
         onLogin={onLogin}
         onLogout={onLogout}
         onOpenAdmin={onOpenAdmin}
+        editorPrefs={editorPrefs}
+        onUpdateEditorPrefs={onUpdateEditorPrefs}
       />
     </header>
   );

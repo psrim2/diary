@@ -328,6 +328,7 @@ export default function DiaryCanvas({
   onDelete, 
   onBack, 
   diaries = [], 
+  editorPrefs = null,
   initialViewMode = false, 
   onNavigateDiary,
   pageTurnDirection = null
@@ -396,7 +397,8 @@ export default function DiaryCanvas({
   const [weather, setWeather] = useState(() => {
     return upgradePresetSvgUrl(diary?.weather || diary?.thumbnailMood || '');
   });
-  const [paperStyle, setPaperStyle] = useState(diary?.paperStyle || 'lined');
+  const defaultPaperPref = editorPrefs?.defaultPaperStyle || 'lined';
+  const [paperStyle, setPaperStyle] = useState(diary?.paperStyle || defaultPaperPref);
   
   // 하단 툴바 활성 모드: 'none' | 'text' | 'pen' | 'sticker' | 'paper'
   // 모바일: 타이핑('text') Default / 태블릿 & PC: 드로잉('pen') Default
@@ -541,7 +543,7 @@ export default function DiaryCanvas({
       setTitle(diary.title || '');
       setDate(diary.date || getLocalTodayStr());
       setWeather(upgradePresetSvgUrl(diary.weather || diary.thumbnailMood || ''));
-      setPaperStyle(diary.paperStyle || 'lined');
+      setPaperStyle(diary.paperStyle || defaultPaperPref);
       setTextBlocks(normalized.textBlocks);
       setStickers(normalized.stickers);
       setStrokesHistory(normalized.strokes);
@@ -572,7 +574,7 @@ export default function DiaryCanvas({
       setTitle(diary.title || '');
       setDate(diary.date || getLocalTodayStr());
       setWeather(upgradePresetSvgUrl(diary.weather || diary.thumbnailMood || ''));
-      setPaperStyle(diary.paperStyle || 'lined');
+      setPaperStyle(diary.paperStyle || defaultPaperPref);
       setTextBlocks(normalized.textBlocks);
       setStickers(normalized.stickers);
       setStrokesHistory(normalized.strokes);
@@ -1531,12 +1533,17 @@ export default function DiaryCanvas({
     }
 
     const newId = `t-${Date.now()}`;
+    const resolvedFontFamily = editorPrefs?.defaultFontFamily || "'Paperlogy', sans-serif";
+    const matchedDefaultFont = FONTS.find((f) => f.family === resolvedFontFamily);
+    const resolvedFontWeight =
+      matchedDefaultFont?.weight || (resolvedFontFamily.includes('Paperlogy') ? 600 : 'normal');
+    const resolvedFontSize = Number(editorPrefs?.defaultFontSize) || 18;
     const newBlock = {
       id: newId,
       text: '',
-      fontFamily: "'Paperlogy', sans-serif",
-      fontWeight: 600,
-      fontSize: 18,
+      fontFamily: resolvedFontFamily,
+      fontWeight: resolvedFontWeight,
+      fontSize: resolvedFontSize,
       color: penColor || '#111111',
       textAlign: 'left',
       x: 0,

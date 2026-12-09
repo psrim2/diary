@@ -16,6 +16,14 @@ export const FONTS = [
   { id: 'serif', name: '명조체', family: "'Nanum Myeongjo', serif", defaultSize: 16 },
 ];
 
+export const FONT_SIZES = [12, 14, 16, 18, 20, 24, 28, 32];
+
+export const DEFAULT_EDITOR_PREFS = {
+  defaultFontFamily: "'Paperlogy', sans-serif",
+  defaultFontSize: 18,
+  defaultPaperStyle: 'lined',
+};
+
 export const PEN_TOOLS = [
   { id: 'pen', name: '만년필', size: 2.2, opacity: 1.0, type: 'pen' },
   { id: 'pencil', name: '연필', size: 1.8, opacity: 0.85, type: 'pencil' },
