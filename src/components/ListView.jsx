@@ -1021,14 +1021,16 @@ export default function ListView({
     };
   }, [isActive, isReturningFromEditor, savedScrollTop, onRestoreScrollComplete]);
 
-  // 모바일 상단 스티키 헤더(.app-main-header) 높이 계산 헬퍼 (PC에서는 컨테이너 바깥에 있으므로 0)
+  // 모바일 상단 스티키 탭 바(.app-header-nav-bar) 하단 오프셋 계산 헬퍼 (PC에서는 컨테이너 바깥에 있으므로 0)
   const getStickyHeaderOffset = () => {
     if (!isMobile()) return 0;
     const raw = getComputedStyle(document.documentElement).getPropertyValue('--app-header-height');
     const parsed = parseFloat(raw);
     if (!isNaN(parsed) && parsed > 0) return parsed;
-    const headerEl = document.querySelector('.app-main-header');
-    return headerEl ? Math.round(headerEl.getBoundingClientRect().height) : 0;
+    const navEl = document.querySelector('.app-header-nav-bar');
+    if (!navEl) return 0;
+    const stickyTop = parseFloat(window.getComputedStyle(navEl).top) || 0;
+    return Math.round(stickyTop + navEl.getBoundingClientRect().height);
   };
 
   // 컨테이너 내부의 임의 요소(중첩 relative 부모 포함)의 정확한 스크롤 Top 계산 헬퍼
