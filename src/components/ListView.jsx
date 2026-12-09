@@ -500,7 +500,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           transform: `translateX(${translateX}px)`,
           transition: isSwiping ? 'none' : 'transform 0.22s cubic-bezier(0.25, 1, 0.5, 1)',
         }}
-        className={`diary-list-card-inner relative z-[1] bg-white rounded-3xl shadow-xs cursor-pointer touch-pan-y ${
+        className={`diary-list-card-inner relative z-[1] app-paper-bg rounded-3xl shadow-xs cursor-pointer touch-pan-y ${
           hasBodyContent ? 'pt-4 px-4 pb-3 sm:pt-5 sm:px-5 sm:pb-4' : 'px-5 py-3 sm:px-6 sm:py-3.5'
         } ${
           isSelected
