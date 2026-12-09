@@ -31,8 +31,31 @@
 
 
 /* ==============================================================================
+ * 0-1. 상단 공통 네비게이션 헤더 (.app-main-header)
+ * ============================================================================== */
+.app-main-header {}
+.app-header-top-row {}
+.app-header-brand {}
+.app-header-menu-btn {}
+.app-header-title {}
+.app-header-nav-row {}
+.app-header-tabs {}
+.app-header-tab-btn {}
+.app-header-tab-btn.tab-calendar {}
+.app-header-tab-btn.tab-list {}
+.app-header-tab-btn.is-active {}
+.app-header-actions {}
+.app-header-thumbnail-toggle-btn {}
+.app-header-today-btn {}
+
+
+/* ==============================================================================
  * 1. 목록 탭 - 썸네일 그리드 뷰 (.diary-thumbnail-item)
  * ============================================================================== */
+
+.diary-thumbnail-grid {
+  /* 썸네일 그리드 전체 컨테이너 */
+}
 
 /* 1-1. 썸네일 카드 컨테이너 */
 .diary-thumbnail-item {
@@ -121,12 +144,48 @@
 
 
 /* ==============================================================================
- * 2. 목록 탭 - 일반 카드 목록 뷰 (.diary-list-card-item)
+ * 2. 목록 탭 - 공통 영역(검색창, 월 헤더) 및 일반 목록 뷰 (.diary-list-view)
  * ============================================================================== */
 
-/* 2-1. 카드 컨테이너 */
+/* 2-0. 목록 전체 컨테이너 / 검색창 / 월 헤더 */
+.diary-list-view {}
+.diary-list-search-bar {}
+.diary-list-search-inner {}
+.diary-list-search-icon {}
+.diary-list-search-input {}
+.diary-list-search-clear-btn {}
+.diary-list-empty-state {}
+.diary-list-feed {}
+
+/* 월별 그룹 및 스티키 월 표시 영역 (12 / 2026 December) */
+.diary-list-month-group {}
+.diary-list-month-header {
+  /* 스티키 월 헤더 영역 */
+}
+.diary-list-month-header-inner {}
+.diary-list-month-number {
+  /* 큰 월 숫자 (12, 7 등) */
+}
+.diary-list-year-month-btn {
+  /* 우측 연도/영문 월 버튼 (클릭 시 연력 열림) */
+}
+.diary-list-year-text {
+  /* 연도 텍스트 (2026, 2027) */
+}
+.diary-list-month-name {
+  /* 영문 월 텍스트 (December, July) */
+}
+
+.diary-list-items {}
+.diary-list-item-wrapper {}
+.diary-list-item-divider {
+  /* 날짜-날짜 사이 가로 구분 스트로크 */
+}
+.diary-list-footer-hint {}
+
+/* 2-1. 일자 일기 컨테이너 */
 .diary-list-card-item {
-  /* 목록 카드 외부 컨테이너 */
+  /* 목록 일기 외부 컨테이너 */
 }
 .diary-list-card-item.item-has-sticker {}
 .diary-list-card-item.item-no-sticker {}
@@ -136,7 +195,7 @@
 .diary-list-card-item.item-is-selected {}
 
 .diary-list-card-inner {
-  /* 스와이프 가능한 실제 흰색 카드 */
+  /* 스와이프 가능한 일자 일기 영역 */
 }
 .diary-list-card-delete-action {
   /* 뒷면 삭제 버튼 영역 */
@@ -164,16 +223,32 @@
 
 
 /* ==============================================================================
- * 3. 달력 뷰 (.calendar-day-cell)
+ * 3. 달력 뷰 (.calendar-view / .calendar-day-cell)
  * ============================================================================== */
 
-/* 3-0. 상단 요일(S~S) 헤더 */
+/* 3-0. 달력 월 헤더 및 상단 요일(S~S) 헤더 */
+.calendar-view {}
+.calendar-month-header {}
+.calendar-month-header-inner {}
+.calendar-month-number {
+  /* 달력 큰 월 숫자 */
+}
+.calendar-year-month-wrapper {}
+.calendar-year-month-btn {}
+.calendar-year-text {}
+.calendar-month-name {}
+.calendar-header-divider {
+  /* 요일 상단 1px 가로 구분선 */
+}
 .calendar-weekday-header {
   /* 요일 헤더 전체 컨테이너 */
 }
 .calendar-weekday-item {
   /* 개별 요일 텍스트 */
 }
+.calendar-grid-container {}
+.calendar-grid-inner {}
+.calendar-week-row {}
 
 /* 3-1. 달력 날짜 셀 */
 .calendar-day-cell {

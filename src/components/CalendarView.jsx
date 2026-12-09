@@ -424,7 +424,7 @@ export default function CalendarView({
 
   return (
     <div 
-      className="flex flex-col h-full bg-transparent px-6 pb-24 sm:pb-28 lg:pb-6 select-none overflow-hidden touch-none"
+      className="calendar-view flex flex-col h-full bg-transparent px-6 pb-24 sm:pb-28 lg:pb-6 select-none overflow-hidden touch-none"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -439,13 +439,13 @@ export default function CalendarView({
         [월 헤더]
         ================================================================
       */}
-      <div className="pt-1.5 pb-0.5 sm:pt-2 sm:pb-1 shrink-0">
-        <div className="flex items-end justify-between">
-          <div className="text-5xl sm:text-6xl font-black text-black leading-none tracking-tight">
+      <div className="calendar-month-header pt-1.5 pb-0.5 sm:pt-2 sm:pb-1 shrink-0">
+        <div className="calendar-month-header-inner flex items-end justify-between">
+          <div className="calendar-month-number text-5xl sm:text-6xl font-black text-black leading-none tracking-tight">
             {month + 1}
           </div>
 
-          <div className="pb-1">
+          <div className="calendar-year-month-wrapper pb-1">
             {/* 2026 November 클릭 시 1년 단위 연력 모달 표출 */}
             <button
               type="button"
@@ -457,13 +457,13 @@ export default function CalendarView({
                   setIsYearViewOpen(true);
                 }
               }}
-              className="text-right group cursor-pointer hover:opacity-75 transition-opacity select-none focus:outline-none"
+              className="calendar-year-month-btn text-right group cursor-pointer hover:opacity-75 transition-opacity select-none focus:outline-none"
               title="1년 연력(전체 달력) 보기"
             >
-              <div className="text-sm font-bold text-black leading-tight group-hover:underline">
+              <div className="calendar-year-text text-sm font-bold text-black leading-tight group-hover:underline">
                 {year}
               </div>
-              <div className="text-xs sm:text-sm font-bold text-black leading-tight group-hover:underline">
+              <div className="calendar-month-name text-xs sm:text-sm font-bold text-black leading-tight group-hover:underline">
                 {MONTH_NAMES_EN[month]}
               </div>
             </button>
@@ -471,7 +471,7 @@ export default function CalendarView({
         </div>
 
         {/* 상단 블랙 가로 구분선 (1px) */}
-        <div className="w-full h-[1px] bg-black mt-2 sm:mt-2.5" />
+        <div className="calendar-header-divider w-full h-[1px] bg-black mt-2 sm:mt-2.5" />
 
         {/* 요일 헤더: S(오렌지)  M  T  W  T  F  S(오렌지) - 세로 폭 슬림하게 최적화 */}
         <div className="calendar-weekday-header grid grid-cols-7 gap-1 pt-1.5 pb-1 sm:pt-2 sm:pb-1.5 text-center border-b border-black/80">
@@ -494,10 +494,10 @@ export default function CalendarView({
         ================================================================
       */}
       <div 
-        className="flex-1 flex flex-col justify-between pt-1 pb-1 sm:pt-2 sm:pb-2 cursor-grab active:cursor-grabbing relative overflow-hidden"
+        className="calendar-grid-container flex-1 flex flex-col justify-between pt-1 pb-1 sm:pt-2 sm:pb-2 cursor-grab active:cursor-grabbing relative overflow-hidden"
       >
         <div 
-          className={`flex-1 flex flex-col justify-between ${animClass}`}
+          className={`calendar-grid-inner flex-1 flex flex-col justify-between ${animClass}`}
           style={
             !isAnimating && dragOffset !== 0
               ? { transform: `translateX(${dragOffset}px)` }
@@ -507,7 +507,7 @@ export default function CalendarView({
           {weeks.map((week, weekIdx) => (
             <div 
               key={weekIdx} 
-              className="grid grid-cols-7 gap-1 flex-1 items-start"
+              className="calendar-week-row grid grid-cols-7 gap-1 flex-1 items-start"
             >
               {week.map((cell, colIdx) => {
                 if (!cell) {

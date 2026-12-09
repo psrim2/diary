@@ -1219,27 +1219,27 @@ export default function ListView({
         WebkitOverflowScrolling: 'touch',
         overscrollBehaviorY: 'auto',
       }}
-      className={`flex flex-col h-auto lg:h-full bg-transparent px-4 pb-28 no-scrollbar relative ${
+      className={`diary-list-view flex flex-col h-auto lg:h-full bg-transparent px-4 pb-28 no-scrollbar relative ${
         filteredDiaries.length === 0 ? 'overflow-y-hidden' : 'overflow-visible lg:overflow-y-auto'
       }`}
     >
       
       {/* 1. 상단 둥근 알약형 검색창 */}
-      <div className="py-2.5 shrink-0">
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-stone-400" size={17} />
+      <div className="diary-list-search-bar py-2.5 shrink-0">
+        <div className="diary-list-search-inner relative">
+          <Search className="diary-list-search-icon absolute left-4 top-1/2 transform -translate-y-1/2 text-stone-400" size={17} />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="기억하고 싶은 순간, 단어, 날짜 검색..."
-            className="w-full pl-11 pr-11 py-2.5 bg-white border border-stone-200/90 rounded-full text-xs sm:text-sm text-stone-800 placeholder-stone-400/80 focus:outline-hidden focus:ring-1 focus:ring-black shadow-2xs transition"
+            className="diary-list-search-input w-full pl-11 pr-11 py-2.5 bg-white border border-stone-200/90 rounded-full text-xs sm:text-sm text-stone-800 placeholder-stone-400/80 focus:outline-hidden focus:ring-1 focus:ring-black shadow-2xs transition"
           />
           {searchTerm && (
             <button
               type="button"
               onClick={() => setSearchTerm('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-stone-200/80 text-stone-600 hover:bg-stone-300 active:scale-95 transition flex items-center justify-center cursor-pointer"
+              className="diary-list-search-clear-btn absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-stone-200/80 text-stone-600 hover:bg-stone-300 active:scale-95 transition flex items-center justify-center cursor-pointer"
               title="검색어 지우기"
             >
               <X size={13} strokeWidth={2.5} />
@@ -1251,12 +1251,12 @@ export default function ListView({
       {/* 2. 월별 그룹 일기 카드 피드 (검색결과 없거나 일기 없을 때: 낙엽 이미지 및 테두리 박스 없이 미니멀 플랫 디자인) */}
       {filteredDiaries.length === 0 ? (
         searchTerm.trim() ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center my-auto select-none">
+          <div className="diary-list-empty-state empty-search-result flex flex-col items-center justify-center py-20 text-center my-auto select-none">
             <p className="text-sm font-semibold text-stone-700">검색 결과가 없어요</p>
             <p className="text-xs text-stone-400 mt-1.5">다른 검색어로 다시 시도해보세요.</p>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-20 text-center my-auto select-none">
+          <div className="diary-list-empty-state empty-no-diaries flex flex-col items-center justify-center py-20 text-center my-auto select-none">
             <p className="text-sm font-semibold text-stone-700">기록된 일기가 없어요</p>
             <p className="text-xs text-stone-400 mt-1.5">오늘 있었던 작은 순간을 기록해보세요.</p>
             <button
@@ -1268,17 +1268,17 @@ export default function ListView({
           </div>
         )
       ) : (
-        <div className="pt-1 pb-10 space-y-6">
+        <div className="diary-list-feed pt-1 pb-10 space-y-6">
           {monthKeys.map((key) => {
             const group = groupedByMonth[key];
             const monthName = MONTH_NAMES_EN[Math.max(0, Math.min(11, (group.month || 1) - 1))] || 'November';
 
             return (
-              <div key={key} id={`month-group-${key}`} className="relative">
+              <div key={key} id={`month-group-${key}`} className="diary-list-month-group relative">
                 {/* 8. 목록 월, 년도 영문 표기 sticky: z-30 및 불투명 종이 배경(app-paper-bg)으로 카드 스크롤 시 최상위 고정 유지 */}
-                <div className="sticky top-0 z-30 app-paper-bg pt-3.5 pb-2 -mx-4 px-6 border-b border-stone-200/50">
-                  <div className="flex items-end justify-between">
-                    <div className="text-5xl sm:text-6xl font-black text-black leading-none tracking-tight select-none">
+                <div className="diary-list-month-header sticky top-0 z-30 app-paper-bg pt-3.5 pb-2 -mx-4 px-6 border-b border-stone-200/50">
+                  <div className="diary-list-month-header-inner flex items-end justify-between">
+                    <div className="diary-list-month-number text-5xl sm:text-6xl font-black text-black leading-none tracking-tight select-none">
                       {group.month}
                     </div>
 
@@ -1286,13 +1286,13 @@ export default function ListView({
                     <button
                       type="button"
                       onClick={() => onOpenYearView?.(group.year)}
-                      className="text-right pb-1 group cursor-pointer hover:opacity-75 transition-opacity select-none focus:outline-none"
+                      className="diary-list-year-month-btn text-right pb-1 group cursor-pointer hover:opacity-75 transition-opacity select-none focus:outline-none"
                       title={`${group.year}년 연력(전체 달력) 보기`}
                     >
-                      <div className="text-sm font-bold text-black leading-tight group-hover:underline">
+                      <div className="diary-list-year-text text-sm font-bold text-black leading-tight group-hover:underline">
                         {group.year}
                       </div>
-                      <div className="text-xs sm:text-sm font-bold text-black leading-tight group-hover:underline">
+                      <div className="diary-list-month-name text-xs sm:text-sm font-bold text-black leading-tight group-hover:underline">
                         {monthName}
                       </div>
                     </button>
@@ -1301,7 +1301,7 @@ export default function ListView({
 
                 {/* 해당 월의 일기 목록 (썸네일 격자 보기 or 일반 카드 리스트) */}
                 {isThumbnailView ? (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 sm:gap-3.5 pt-3">
+                  <div className="diary-thumbnail-grid grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 sm:gap-3.5 pt-3">
                     {group.items.map((diary) => (
                       <ThumbnailItem
                         key={diary.id}
@@ -1312,9 +1312,9 @@ export default function ListView({
                     ))}
                   </div>
                 ) : (
-                  <div className="pt-2">
+                  <div className="diary-list-items pt-2">
                     {group.items.map((diary) => (
-                      <div key={diary.id} id={`diary-card-${diary.date}`}>
+                      <div key={diary.id} id={`diary-card-${diary.date}`} className="diary-list-item-wrapper">
                         <DiaryCard
                           diary={diary}
                           isSelected={selectedDiaryId === diary.id || (selectedDate && selectedDate === diary.date)}
@@ -1332,7 +1332,7 @@ export default function ListView({
             );
           })}
 
-          <div className="text-center text-[11px] text-stone-400 font-medium pt-2 select-none">
+          <div className="diary-list-footer-hint text-center text-[11px] text-stone-400 font-medium pt-2 select-none">
             {isThumbnailView ? '썸네일을 누르면 일기 상세로 이동해요' : '← 카드를 좌측으로 슬라이딩하면 삭제할 수 있어요'}
           </div>
         </div>
