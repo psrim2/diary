@@ -38,14 +38,15 @@
 .app-header-brand {}
 .app-header-menu-btn {}
 .app-header-title {}
+.app-header-nav-bar {}
 .app-header-nav-row {}
 .app-header-tabs {}
 .app-header-tab-btn {}
 .app-header-tab-btn.tab-calendar {}
 .app-header-tab-btn.tab-list {}
+.app-header-tab-btn.tab-gallery {}
 .app-header-tab-btn.is-active {}
 .app-header-actions {}
-.app-header-thumbnail-toggle-btn {}
 .app-header-today-btn {}
 
 

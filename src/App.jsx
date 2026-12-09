@@ -965,9 +965,9 @@ function DiaryMainApp({ onOpenAdmin }) {
         aria-hidden="true"
         className="ios-indicator-top-feather fixed top-0 left-0 right-0 z-[45] pointer-events-none lg:hidden"
         style={{
-          height: 'calc(env(safe-area-inset-top, 0px) + 18px)',
+          height: 'calc(env(safe-area-inset-top, 0px) + 8px)',
           background:
-            'linear-gradient(to bottom, #f7f7f7 0%, #f7f7f7 env(safe-area-inset-top, 0px), rgba(247, 247, 247, 0.58) calc(env(safe-area-inset-top, 0px) + 6px), rgba(247, 247, 247, 0) 100%)',
+            'linear-gradient(to bottom, #f7f7f7 0%, #f7f7f7 env(safe-area-inset-top, 0px), rgba(247, 247, 247, 0.55) calc(env(safe-area-inset-top, 0px) + 3px), rgba(247, 247, 247, 0) 100%)',
         }}
       />
       {/* 
@@ -1016,7 +1016,16 @@ function DiaryMainApp({ onOpenAdmin }) {
               onOpenYearView={() => handleOpenYearView(calendarViewingDate.getFullYear(), currentView === 'editor' ? (previousView || 'calendar') : currentView)}
               onOpenAdmin={onOpenAdmin}
               isThumbnailView={isThumbnailView}
-              onToggleThumbnailView={handleToggleThumbnailView}
+              onSelectListMode={(nextIsThumb) => {
+                setIsThumbnailView(nextIsThumb);
+                localStorage.setItem('analog_diary_thumbnail_view', nextIsThumb ? 'true' : 'false');
+                if (currentView !== 'list') {
+                  setIsReturningFromEditor(false);
+                  setListScrollTrigger(null);
+                }
+                setCurrentView('list');
+                setPreviousView('list');
+              }}
             />
 
             {/* 메인 뷰: 캘린더 또는 목록 */}

@@ -143,7 +143,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
               {monthNum}.{dayNum} {dayEn}
             </div>
           </div>
-          <div className="w-[92px] h-[92px] -mt-7 relative z-10 flex items-end justify-center shrink-0 overflow-visible">
+          <div className={`diary-header-sticker-slot ${weather ? (isImageAsset(weather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} w-[92px] h-[92px] -mt-7 relative z-10 flex items-end justify-center shrink-0 overflow-visible`}>
             {weather ? (
               isImageAsset(weather) ? (
                 <img
@@ -152,10 +152,10 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                   decoding="sync"
                   loading="eager"
                   style={{ imageRendering: '-webkit-optimize-contrast' }}
-                  className="w-[92px] h-[92px] object-contain object-bottom block select-none"
+                  className="diary-header-sticker-img w-[92px] h-[92px] object-contain object-bottom block select-none overflow-visible"
                 />
               ) : (
-                <span className="text-7xl leading-none select-none">
+                <span className="diary-header-sticker-emoji text-7xl leading-none select-none">
                   {typeof weather === 'string' ? weather : weather?.icon || ''}
                 </span>
               )
@@ -2326,7 +2326,7 @@ export default function DiaryCanvas({
         - 이로써 상단 세로 공간을 최소화함
         ================================================================
       */}
-      <div className="w-full px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 flex lg:hidden items-center justify-between bg-transparent z-30 relative">
+      <div className="w-full px-6 pt-[calc(0.375rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 flex lg:hidden items-center justify-between bg-transparent z-30 relative">
         <div className="flex items-center space-x-2.5">
           <button
             onClick={() => {

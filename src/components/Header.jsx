@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Menu, LayoutGrid } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 import SideMenuDrawer from './SideMenuDrawer';
 
@@ -18,7 +18,7 @@ export default function Header({
   onLogout,
   onOpenAdmin,
   isThumbnailView,
-  onToggleThumbnailView,
+  onSelectListMode,
 }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const stickyNavRef = useRef(null);
@@ -54,8 +54,8 @@ export default function Header({
 
   return (
     <>
-      {/* 1. 최상단 타이틀 바: [3선(☰) 메뉴 버튼] ── [다이어리 타이틀] (목록 스크롤 시 답답하지 않도록 고정 제외) */}
-      <header className="app-main-header px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-0.5 shrink-0 bg-transparent">
+      {/* 1. 최상단 타이틀 바: [3선(☰) 메뉴 버튼] ── [다이어리 타이틀] (목록 스크롤 시 답답하지 않도록 고정 제외, 상단 패딩 슬림화) */}
+      <header className="app-main-header px-6 pt-[calc(0.375rem+env(safe-area-inset-top,0px))] pb-0.5 shrink-0 bg-transparent">
         <div className="app-header-top-row flex items-center justify-between">
           <div className="app-header-brand flex items-center flex-1 min-w-0">
             {/* 삼선버튼: 맨 왼쪽, 타이틀 시작 왼쪽에 배치 */}
@@ -79,17 +79,18 @@ export default function Header({
         </div>
       </header>
 
-      {/* 2. 탭 네비게이션 줄: 달력  목록  ───── [썸네일] [오늘] (목록 뷰에서는 이 라인만 상단 Sticky 고정) */}
+      {/* 2. 상단 3탭 네비게이션 줄: 달력 · 목록 · 모아보기 ───── [오늘] (목록/모아보기에서는 이 라인만 상단 Sticky 고정) */}
       <nav
         ref={stickyNavRef}
         style={currentView === 'list' ? { top: 'env(safe-area-inset-top, 0px)' } : undefined}
-        className={`app-header-nav-bar px-6 pt-2.5 pb-2 shrink-0 ${
+        className={`app-header-nav-bar px-6 pt-2 pb-2 shrink-0 ${
           currentView === 'list' ? 'sticky z-40 app-paper-bg' : 'bg-transparent'
         }`}
       >
         <div className="app-header-nav-row flex items-center justify-between">
           <div className="app-header-tabs flex items-center space-x-4">
             <button
+              type="button"
               onClick={() => {
                 triggerHaptic('light');
                 setCurrentView('calendar');
@@ -104,43 +105,46 @@ export default function Header({
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 triggerHaptic('light');
-                setCurrentView('list');
+                if (onSelectListMode) {
+                  onSelectListMode(false);
+                } else {
+                  setCurrentView('list');
+                }
               }}
               className={`app-header-tab-btn tab-list text-base pb-1 transition-all select-none cursor-pointer ${
-                currentView === 'list'
+                currentView === 'list' && !isThumbnailView
                   ? 'is-active font-black text-black border-b-2 border-black'
                   : 'font-semibold text-neutral-400 hover:text-neutral-700 border-b-2 border-transparent'
               }`}
             >
               목록
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                if (onSelectListMode) {
+                  onSelectListMode(true);
+                } else {
+                  setCurrentView('list');
+                }
+              }}
+              className={`app-header-tab-btn tab-gallery text-base pb-1 transition-all select-none cursor-pointer ${
+                currentView === 'list' && isThumbnailView
+                  ? 'is-active font-black text-black border-b-2 border-black'
+                  : 'font-semibold text-neutral-400 hover:text-neutral-700 border-b-2 border-transparent'
+              }`}
+            >
+              모아보기
+            </button>
           </div>
 
-          {/* 우측 버튼 그룹: [썸네일 격자 보기 토글 아이콘 버튼 (목록 뷰일 때)] + [오늘] 버튼 */}
-          <div className="app-header-actions flex items-center gap-2.5 sm:gap-3 shrink-0">
-            {currentView === 'list' && (
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  onToggleThumbnailView?.();
-                }}
-                className={`app-header-thumbnail-toggle-btn h-7 px-2.5 sm:px-3 rounded-full border transition-all flex items-center justify-center cursor-pointer select-none shrink-0 active:scale-95 ${
-                  isThumbnailView
-                    ? 'is-active bg-black text-white border-black shadow-xs'
-                    : 'bg-white text-neutral-700 border-neutral-200/80 hover:bg-neutral-50 shadow-2xs'
-                }`}
-                title={isThumbnailView ? '일반 목록으로 보기' : '썸네일 격자로 보기'}
-                aria-label="썸네일 격자 보기 토글"
-                aria-pressed={isThumbnailView}
-              >
-                <LayoutGrid size={14} strokeWidth={2.3} />
-              </button>
-            )}
-
-            {/* 오늘 버튼: 달력, 목록 라인의 맨 끝(우측)에 위치, 높이는 달력/목록 높이에 맞춤 (라운드 버튼) */}
+          {/* 우측 [오늘] 버튼: 달력·목록·모아보기 라인 맨 우측에 고정 */}
+          <div className="app-header-actions flex items-center shrink-0">
             <button
               type="button"
               onClick={() => {

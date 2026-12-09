@@ -1047,8 +1047,9 @@ export default function ListView({
     return elRect.top - containerRect.top + container.scrollTop;
   };
 
-  // 특정 월로 스크롤 이동 헬퍼 (월 헤더가 상단 스티키 영역 바로 아래에 정확히 걸치도록 보정)
-  const scrollToMonthKey = (targetKey, targetYear, targetMonth, { behavior = 'smooth' } = {}) => {
+  // 특정 월로 스크롤 이동 헬퍼 (목록 최상위 월이면 검색·타이틀이 온전히 보이는 최상단(0)으로 이동)
+  const scrollToMonthKey = (targetKey, targetYear, targetMonth, { behavior = 'smooth', allowTopZero = false } = {}) => {
+    let resolvedKey = targetKey;
     let targetGroupEl = document.getElementById(`month-group-${targetKey}`);
     if (!targetGroupEl) {
       // 선택한 달의 일기가 없는 경우: 선택한 달과 가장 가까운 달 중 일기가 있는 달의 목록으로 이동
@@ -1065,8 +1066,15 @@ export default function ListView({
             closestKey = k;
           }
         });
+        resolvedKey = closestKey;
         targetGroupEl = document.getElementById(`month-group-${closestKey}`);
       }
+    }
+
+    // 보고 있던 달이 목록의 최상위(가장 최신) 달과 동일하면 자동 스크롤로 검색/타이틀을 가리지 않고 최상단(0) 유지
+    if (allowTopZero && monthKeys.length > 0 && resolvedKey === monthKeys[0]) {
+      scrollToPos(0, behavior);
+      return;
     }
 
     if (!targetGroupEl) return;
@@ -1179,7 +1187,7 @@ export default function ListView({
     //  실제 최종 정렬 완료 시점에만 lastScrolledTargetRef를 기록)
     const alignMonth = (isFinal = false) => {
       if (userInteracted || isReturningFromEditor || isRestoringScrollRef.current) return;
-      scrollToMonthKey(targetKey, targetYear, targetMonth, { behavior: 'auto' });
+      scrollToMonthKey(targetKey, targetYear, targetMonth, { behavior: 'auto', allowTopZero: true });
       if (isFinal) {
         lastScrolledTargetRef.current = targetKey;
       }

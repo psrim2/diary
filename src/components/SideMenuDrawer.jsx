@@ -163,7 +163,7 @@ export default function SideMenuDrawer({
         {/* 상단 헤더 & 컨텐츠 영역 */}
         <div className="flex-1 flex flex-col overflow-y-auto">
           {/* 드로어 상단 바 (앱 이름 & 닫기 버튼) */}
-          <div className="px-5 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 flex items-center justify-between border-b border-neutral-200/70 shrink-0">
+          <div className="px-5 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-3 flex items-center justify-between border-b border-neutral-200/70 shrink-0">
             <div className="flex items-center space-x-2">
               <span className="text-lg">📓</span>
               <span className="font-black text-neutral-900 text-sm tracking-tight truncate max-w-[170px]">
