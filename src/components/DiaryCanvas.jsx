@@ -654,8 +654,9 @@ export default function DiaryCanvas({
   // 가로 너비 기준 유동 스케일 비율 (CANONICAL 360 대비 실제 렌더링 배율)
   const scaleRatio = paperWidth > 0 ? paperWidth / CANONICAL_WIDTH : 1;
 
-  // 본문 세로 스크롤 컨테이너 ref 및 가시 영역 높이 감지
+  // 본문 세로 스크롤 컨테이너 및 하단 플로팅 툴바 ref / 가시 영역 높이 감지
   const scrollContainerRef = useRef(null);
+  const bottomToolbarRef = useRef(null);
   const [containerHeight, setContainerHeight] = useState(0);
 
   useEffect(() => {
@@ -773,19 +774,31 @@ export default function DiaryCanvas({
     };
   }, []);
 
-  // textarea 내부 현재 커서(캐럿)의 스크롤 컨테이너 기준 상단/하단 Y 좌표 계산
-  const getCaretYBounds = useCallback((textareaEl, blockTopPx, blockScale = 1) => {
+  // textarea 내부 현재 커서(캐럿) 및 글상자 하단의 스크롤 컨테이너 기준 Y 좌표 계산
+  const getCaretYBounds = useCallback((textareaEl, scrollEl, fallbackTopPx, blockScale = 1) => {
     const computed = window.getComputedStyle(textareaEl);
     const lineHeightPx = parseFloat(computed.lineHeight) || (parseFloat(computed.fontSize) || 18) * 1.5;
     const totalH = Math.max(textareaEl.offsetHeight, textareaEl.scrollHeight);
     const val = textareaEl.value || '';
     const selEnd = typeof textareaEl.selectionEnd === 'number' ? textareaEl.selectionEnd : val.length;
 
-    // 1) 문장 끝(가장 흔한 연속 타이핑 상태)인 경우 실제 렌더링 바닥선을 바로 사용
+    // 실제 렌더링된 글상자 래퍼의 스크롤 좌표계 기준 상단/하단 Y 좌표 계산
+    const wrapperEl = textareaEl.parentElement;
+    let boxTopPx = fallbackTopPx;
+    let boxBottomPx = fallbackTopPx + (totalH + 14) * blockScale;
+    if (scrollEl && wrapperEl) {
+      const scrollRect = scrollEl.getBoundingClientRect();
+      const wrapperRect = wrapperEl.getBoundingClientRect();
+      if (wrapperRect.height > 0) {
+        boxTopPx = (wrapperRect.top - scrollRect.top) + scrollEl.scrollTop;
+        boxBottomPx = (wrapperRect.bottom - scrollRect.top) + scrollEl.scrollTop;
+      }
+    }
+
+    // 1) 문장 끝(가장 흔한 연속 타이핑/삭제 상태)인 경우 글상자 실제 바닥선을 바로 사용
     if (selEnd >= val.length) {
-      const bottomY = blockTopPx + (totalH + 12) * blockScale;
-      const topY = Math.max(blockTopPx, bottomY - (lineHeightPx * 1.4) * blockScale);
-      return { caretTopPx: topY, caretBottomPx: bottomY };
+      const topY = Math.max(boxTopPx, boxBottomPx - (lineHeightPx * 1.4) * blockScale);
+      return { caretTopPx: topY, caretBottomPx: boxBottomPx, boxBottomPx };
     }
 
     // 2) 본문 중간 수정 중인 경우: 미러 div로 정확한 커서 줄 위치 계산
@@ -816,9 +829,9 @@ export default function DiaryCanvas({
     const beforeText = val.slice(0, selEnd);
     mirror.textContent = beforeText + '\u200b';
     const caretHeightFromTop = Math.max(lineHeightPx, mirror.scrollHeight);
-    const bottomY = blockTopPx + (caretHeightFromTop + 8) * blockScale;
-    const topY = Math.max(blockTopPx, bottomY - (lineHeightPx * 1.4) * blockScale);
-    return { caretTopPx: topY, caretBottomPx: bottomY };
+    const bottomY = Math.min(boxBottomPx, boxTopPx + (caretHeightFromTop + 10) * blockScale);
+    const topY = Math.max(boxTopPx, bottomY - (lineHeightPx * 1.4) * blockScale);
+    return { caretTopPx: topY, caretBottomPx: bottomY, boxBottomPx };
   }, []);
 
   // 선택/편집 중인 글상자 및 현재 입력 커서(캐럿)가 가상 키보드나 하단 툴바에 가려지지 않도록 자동 스크롤
@@ -839,32 +852,57 @@ export default function DiaryCanvas({
 
     const topPx = Math.round((block.y || 0) * sRatio);
     const textareaEl = textareaRefs.current ? textareaRefs.current[blockId] : null;
-    const { caretTopPx, caretBottomPx } = textareaEl
-      ? getCaretYBounds(textareaEl, topPx, blockScale)
-      : { caretTopPx: topPx, caretBottomPx: topPx + Math.max(32, Math.round(36 * sRatio)) };
+    const { caretTopPx, caretBottomPx, boxBottomPx } = textareaEl
+      ? getCaretYBounds(textareaEl, scrollEl, topPx, blockScale)
+      : {
+          caretTopPx: topPx,
+          caretBottomPx: topPx + Math.max(32, Math.round(36 * sRatio)),
+          boxBottomPx: topPx + Math.max(32, Math.round(36 * sRatio)),
+        };
 
     const currentScrollTop = scrollEl.scrollTop;
     const containerH = scrollEl.clientHeight;
+    const scrollRect = scrollEl.getBoundingClientRect();
 
-    // 하단 플로팅 서식 툴바(~64px) + 가상 키보드 위 여유 여백을 감안한 안전 가시 하단 경계
-    const safeBottomMargin = kbOffset > 0 ? 96 : 136;
-    const safeVisibleHeight = Math.max(80, containerH - safeBottomMargin);
+    // 실제 하단 플로팅 툴바 상단 경계를 측정해 툴바 바로 위 8px을 기준점으로 설정
+    // (기존 대비 약 한 줄 아래에서 스크롤이 시작되도록 타이트하게 보정)
+    const toolbarRect = bottomToolbarRef.current?.getBoundingClientRect();
+    const toolbarGap = 8;
+    const safeVisibleHeight =
+      toolbarRect && toolbarRect.height > 0 && toolbarRect.top > scrollRect.top + 80
+        ? Math.max(80, Math.round(toolbarRect.top - scrollRect.top - toolbarGap))
+        : Math.max(80, containerH - (kbOffset > 0 ? 70 : 126));
 
-    // 1) 현재 입력 줄(캐럿) 하단이 키보드/하단 툴바 영역 아래로 내려간 경우 -> 커서 줄이 키보드 바로 위로 보이도록 스크롤
+    const desiredCaretScroll = Math.max(0, Math.round(caretBottomPx - safeVisibleHeight));
+    const desiredBoxBottomScroll = Math.max(0, Math.round(boxBottomPx - safeVisibleHeight));
+
+    let targetScroll = null;
+
+    // 1) 현재 입력 줄(캐럿) 하단이 툴바/키보드 기준선 아래로 내려간 경우 -> 기준선에 맞춰 아래로 스크롤
     if (caretBottomPx > currentScrollTop + safeVisibleHeight) {
-      const targetScroll = Math.max(0, Math.round(caretBottomPx - safeVisibleHeight + 18));
-      scrollEl.scrollTo({
-        top: targetScroll,
-        behavior: options.instant ? 'auto' : 'smooth'
-      });
+      targetScroll = desiredCaretScroll;
     }
-    // 2) 현재 입력 줄(캐럿) 상단이 상단 헤더 뒤로 숨겨진 경우
-    else if (caretTopPx < currentScrollTop + 12) {
-      const targetScroll = Math.max(0, Math.round(caretTopPx - 16));
-      scrollEl.scrollTo({
-        top: targetScroll,
-        behavior: options.instant ? 'auto' : 'smooth'
-      });
+    // 2) 자동 스크롤 이후 텍스트를 지워 글상자 세로 끝점이 기준선보다 위로 올라간 경우
+    //    -> 상단 날짜 영역에 붙지 않도록 길게 작성할 때의 하단 기준점에 맞춰 스크롤을 되감음
+    else if (currentScrollTop > desiredBoxBottomScroll) {
+      targetScroll = desiredBoxBottomScroll;
+    }
+
+    // 3) 위 보정 후에도(또는 커서를 위로 이동해) 현재 입력 줄 상단이 상단 헤더 뒤로 가려진 경우 노출
+    const effectiveScrollTop = targetScroll !== null ? targetScroll : currentScrollTop;
+    if (caretTopPx < effectiveScrollTop + 10) {
+      targetScroll = Math.max(0, Math.round(caretTopPx - 14));
+    }
+
+    if (targetScroll !== null && Math.abs(targetScroll - currentScrollTop) >= 1) {
+      if (options.instant) {
+        scrollEl.scrollTop = targetScroll;
+      } else {
+        scrollEl.scrollTo({
+          top: targetScroll,
+          behavior: 'smooth'
+        });
+      }
     }
 
     if (!document.body?.classList.contains('is-list-view')) {
@@ -2819,7 +2857,8 @@ export default function DiaryCanvas({
                     updateTextBlock(block.id, { text: targetEl.value });
                     targetEl.style.height = 'auto';
                     targetEl.style.height = `${Math.max(minBoxHeight, targetEl.scrollHeight)}px`;
-                    // 내용이 길어져 키보드/툴바 아래로 내려가지 않도록 실시간 자동 스크롤 보정
+                    // 내용이 길어지거나 지워질 때 키보드/툴바 기준점에 맞춰 실시간 자동 스크롤 보정
+                    ensureTextBlockVisible(block.id, { instant: true });
                     requestAnimationFrame(() => {
                       ensureTextBlockVisible(block.id, { instant: true });
                     });
@@ -3071,6 +3110,7 @@ export default function DiaryCanvas({
       */}
       {!isViewMode && (
         <div
+          ref={bottomToolbarRef}
           style={{
             bottom: keyboardOffset > 0 ? '0.75rem' : 'max(1rem, env(safe-area-inset-bottom, 1rem))'
           }}
