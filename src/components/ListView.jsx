@@ -74,19 +74,20 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
     [normalizedLayers]
   );
 
-  // 작성된 컨텐츠(손글씨, 텍스트, 스티커)의 실제 세로 최대 범위 및 내용 유무 계산
-  // - 불필요한 아래쪽 빈 종이 여백을 없애고, 내용이 전혀 없으면 하단 칸 자체를 생략
-  const { canonicalContentHeight, hasBodyContent } = React.useMemo(() => {
+  // 작성된 컨텐츠(손글씨, 텍스트, 스티커)의 실제 상단(minY)~하단(maxY) 범위 및 내용 유무 계산
+  // - 위/아래 불필요한 빈 종이 여백을 모두 잘라내어 짧은 내용일수록 타이트하게 표시
+  const { canonicalContentHeight, visibleCanonicalHeight, contentOffsetY, hasBodyContent } = React.useMemo(() => {
+    let minY = Infinity;
     let maxY = 0;
     let hasContent = false;
 
-    // 1) 텍스트 블록 바닥 계산 (실제 렌더링 위치/패딩/한글 폭 반영)
+    // 1) 텍스트 블록 상단/하단 계산 (실제 렌더링 위치/패딩/한글 폭 반영)
     (normalizedLayers.textBlocks || []).forEach((block) => {
       if (block.text && block.text.trim()) {
         hasContent = true;
         const fontSz = typeof block.fontSize === 'number' ? block.fontSize : 18;
         const blockW = Math.max(40, (typeof block.width === 'number' ? block.width : CANONICAL_WIDTH) - 12);
-        const blockTop = block.y || 40;
+        const blockTop = typeof block.y === 'number' ? block.y : 40;
         const paragraphs = (block.text || '').split('\n');
         let totalLines = 0;
         paragraphs.forEach((p) => {
@@ -111,12 +112,14 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
         });
         const extraBgPad = block.bgStyle && block.bgStyle !== 'none' ? 12 : 0;
         const approxHeight = (Math.max(fontSz * 1.5, totalLines * fontSz * 1.5) + 12 + extraBgPad) * (block.scale || 1);
+        const visualTop = blockTop + 4;
         const bottom = blockTop + approxHeight;
+        if (visualTop < minY) minY = visualTop;
         if (bottom > maxY) maxY = bottom;
       }
     });
 
-    // 2) 스티커/사진 바닥 계산 (실제 렌더링 가능한 유효 스티커만 포함하여 미표출 스티커로 인한 여백 방지)
+    // 2) 스티커/사진 상단/하단 계산 (실제 렌더링 가능한 유효 스티커만 포함하여 미표출 스티커로 인한 여백 방지)
     (normalizedLayers.stickers || []).forEach((sticker) => {
       const resolvedImg = resolveStickerImage(sticker);
       const isTape = sticker.type === 'tape' || sticker.category === 'tape';
@@ -132,8 +135,10 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
         ? Math.min(28, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH)
         : Math.min(56, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH);
       const scale = sticker.scale || 1;
-      // transform-origin: center center 확대이므로 실제 시각적 바닥선은 center + (baseH * scale) / 2
+      // transform-origin: center center 확대이므로 실제 시각적 상단/하단 좌표 계산
+      const visualTop = (sticker.y || 0) + (baseH - baseH * scale) / 2;
       const bottom = (sticker.y || 0) + (baseH + baseH * scale) / 2;
+      if (visualTop < minY) minY = visualTop;
       if (bottom > maxY) maxY = bottom;
     });
 
@@ -199,11 +204,12 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
       };
     }).filter((s) => s.unErasedPoints > 0 && isFinite(s.minY) && isFinite(s.strokeMaxY));
 
-    // 유의미한 본문 컨텐츠(텍스트, 스티커, 실질적 필기 획)의 최대 바닥선 계산
+    // 유의미한 본문 컨텐츠(텍스트, 스티커, 실질적 필기 획)의 최대 바닥선 및 최상단 계산
     let coreMaxY = maxY;
     analyzedStrokes.forEach((s) => {
       if (s.isSubstantial) {
         hasContent = true;
+        if (s.minY < minY) minY = s.minY;
         if (s.strokeMaxY > coreMaxY) coreMaxY = s.strokeMaxY;
       }
     });
@@ -217,10 +223,12 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
         }
         if (s.strokeMaxY <= coreMaxY + 45 || s.isSubstantial) {
           hasContent = true;
+          if (s.minY < minY) minY = s.minY;
           if (s.strokeMaxY > maxY) maxY = s.strokeMaxY;
         }
       } else {
         hasContent = true;
+        if (s.minY < minY) minY = s.minY;
         if (s.strokeMaxY > maxY) maxY = s.strokeMaxY;
       }
     });
@@ -235,17 +243,26 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
       hasContent = true;
       const summaryLines = Math.max(1, String(diary.summary).split('\n').length);
       const summaryBottom = 40 + summaryLines * 28;
+      if (40 < minY) minY = 40;
       if (maxY < summaryBottom) maxY = summaryBottom;
     }
 
     if (!hasContent || maxY <= 0) {
       // 작성된 본문 내용이 없는 경우: 하단 본문 칸을 렌더링하지 않도록 hasBodyContent: false 반환
-      return { canonicalContentHeight: 0, hasBodyContent: false };
+      return { canonicalContentHeight: 0, visibleCanonicalHeight: 0, contentOffsetY: 0, hasBodyContent: false };
     }
 
-    // 내용이 적을 때 불필요한 기본 최소 높이(120px)를 제거하고 실제 내용 길이에 딱 맞게 슬림하게 마감
-    const targetH = Math.max(48, Math.ceil((maxY + 8) / 8) * 8);
-    return { canonicalContentHeight: targetH, hasBodyContent: true };
+    // 위쪽 불필요한 빈 여백(최상단 컨텐츠 위 공간)을 트리밍하여 짧은 내용일수록 위·아래 모두 타이트하게 마감
+    const safeMinY = isFinite(minY) ? Math.max(0, minY) : 0;
+    const offsetY = Math.max(0, Math.floor(safeMinY - 4));
+    const visibleH = Math.max(36, Math.ceil((maxY - offsetY) + 4));
+    const fullH = Math.max(visibleH + offsetY, Math.ceil(maxY + 8));
+    return {
+      canonicalContentHeight: fullH,
+      visibleCanonicalHeight: visibleH,
+      contentOffsetY: offsetY,
+      hasBodyContent: true,
+    };
   }, [normalizedLayers, diary?.date, diary?.summary]);
 
   const cardPaperRef = useRef(null);
@@ -417,7 +434,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           transition: isSwiping ? 'none' : 'transform 0.22s cubic-bezier(0.25, 1, 0.5, 1)',
         }}
         className={`diary-list-card-inner relative z-[1] bg-white rounded-3xl shadow-xs cursor-pointer touch-pan-y ${
-          hasBodyContent ? 'p-4 sm:p-5' : 'px-5 py-3 sm:px-6 sm:py-3.5'
+          hasBodyContent ? 'pt-4 px-4 pb-3 sm:pt-5 sm:px-5 sm:pb-4' : 'px-5 py-3 sm:px-6 sm:py-3.5'
         } ${
           isSelected
             ? 'border border-stone-200/90 lg:border-2 lg:border-black lg:shadow-sm'
@@ -480,13 +497,13 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           ) : null}
         </div>
 
-        {/* 박스 본문: 내용이 있을 때만 상단 1px solid #222 구분선 및 속지 칸 표시 (내용이 없으면 아예 삭제) */}
+        {/* 박스 본문: 내용이 있을 때만 상단 1px solid #222 구분선 및 속지 칸 표시 (상하 여백 타이트하게 트리밍) */}
         {hasBodyContent && (
-        <div ref={cardPaperRef} className="diary-list-card-body relative z-0 w-full border-t border-[#222] pt-2.5 overflow-hidden flex justify-center">
+        <div ref={cardPaperRef} className="diary-list-card-body relative z-0 w-full border-t border-[#222] pt-1.5 overflow-hidden flex justify-center">
           <div
             style={{
               width: `${CANONICAL_WIDTH * previewScale}px`,
-              height: `${canonicalContentHeight * previewScale}px`,
+              height: `${visibleCanonicalHeight * previewScale}px`,
             }}
             className="relative shrink-0 overflow-hidden"
           >
@@ -494,7 +511,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
               style={{
                 width: `${CANONICAL_WIDTH}px`,
                 height: `${canonicalContentHeight}px`,
-                transform: `scale(${previewScale})`,
+                transform: `translateY(-${contentOffsetY * previewScale}px) scale(${previewScale})`,
                 transformOrigin: 'top left',
               }}
               className={`absolute top-0 left-0 ${paperClass} overflow-hidden`}
@@ -532,7 +549,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                     style={{
                       position: 'absolute',
                       left: typeof block.x === 'number' ? `${block.x}px` : '0px',
-                      top: `${block.y || 40}px`,
+                      top: `${typeof block.y === 'number' ? block.y : 40}px`,
                       width: typeof block.width === 'number' ? `${block.width}px` : `${CANONICAL_WIDTH}px`,
                       maxWidth: '100%',
                       zIndex: typeof block.layerOrder === 'number' ? block.layerOrder : idx + 1,
@@ -1264,7 +1281,14 @@ export default function ListView({
         type="button"
         onClick={() => {
           triggerHaptic('light');
-          setIsDatePickerOpen(true);
+          const now = new Date();
+          const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const hasTodayDiary = (diaries || []).some((d) => d?.date === todayStr);
+          if (hasTodayDiary) {
+            setIsDatePickerOpen(true);
+          } else {
+            onNewDiary(todayStr);
+          }
         }}
         className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-stone-800 active:scale-95 transition-all cursor-pointer select-none"
         title="새 일기 작성 (날짜 선택)"

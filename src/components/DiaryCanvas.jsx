@@ -132,7 +132,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
   return (
     <div className="w-full h-full flex flex-col bg-[#fafafa] select-none pointer-events-none">
       {/* 날짜 헤더 */}
-      <div className="w-full px-6 pt-5 lg:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-3 shrink-0 relative z-20">
+      <div className="w-full px-6 pt-5 lg:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-1.5 shrink-0 relative z-20">
         <div className="flex items-end justify-between gap-3">
           <div className="flex flex-col">
             <div className="text-[20px] font-black text-black leading-tight tracking-tight">
@@ -1370,19 +1370,19 @@ export default function DiaryCanvas({
       }
     });
 
-    let newY = 20;
+    let newY = 6;
     if (maxDrawingY > 0) {
-      // 드로잉이 끝나는 시점 바로 아래에 생성
-      newY = Math.round(maxDrawingY + 12);
+      // 드로잉이 끝나는 시점 바로 아래에 생성 (기존보다 한 칸 위로 타이트하게 배치)
+      newY = Math.max(6, Math.round(maxDrawingY + 4));
       // 만약 이미 그 아래에 작성된 글상자가 있다면 겹치지 않게 그 아래로 배치
       if (maxTextBottomY > newY) {
-        newY = Math.round(maxTextBottomY + 12);
+        newY = Math.max(6, Math.round(maxTextBottomY + 4));
       }
     } else {
       if (maxTextBottomY > 0) {
-        newY = Math.round(maxTextBottomY + 12);
+        newY = Math.max(6, Math.round(maxTextBottomY + 4));
       } else {
-        newY = 20;
+        newY = 6;
       }
     }
 
@@ -2281,7 +2281,7 @@ export default function DiaryCanvas({
                      전체 상단 세로 사이즈를 최소화하고, 체크 버튼이 날짜 스티커 옆에 위치
           ================================================================
         */}
-        <div className="w-full px-6 pt-5 lg:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-3 shrink-0 relative z-20">
+        <div className="w-full px-6 pt-5 lg:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-1.5 shrink-0 relative z-20">
           {/* 연도 + 날짜(좌측 스택) + 우측 대표 스티커(확대) & 와이드 버튼 */}
           <div className="flex items-end justify-between gap-3">
             {/* 날짜 블록 (탭하면 날짜 변경 - 이미 작성된 날짜는 선택 불가) */}
@@ -2577,7 +2577,9 @@ export default function DiaryCanvas({
           const canonicalW = typeof block.width === 'number' ? block.width : CANONICAL_WIDTH;
           const widthPx = Math.round(canonicalW * scaleRatio);
           const scaledFontSize = Math.max(10, Math.round((block.fontSize || 18) * scaleRatio));
-          const minBoxHeight = Math.round(scaledFontSize * 1.5);
+          const singleLineBoxHeight = Math.round(scaledFontSize * 1.5);
+          // 편집 모드 기본 글쓰기 상자 높이는 약 3줄 분량으로 여유 있게 표시, 뷰 모드는 실제 내용 높이에 맞춤
+          const minBoxHeight = !isViewMode ? Math.round(scaledFontSize * 1.5 * 3) : singleLineBoxHeight;
           let textColor = block.color || '#111111';
           let bgClass = '';
           let customBgStyle = undefined;
@@ -2736,7 +2738,7 @@ export default function DiaryCanvas({
                     ...customBgStyle,
                   }}
                   className={`w-full bg-transparent border-0 focus:ring-0 p-0 m-0 resize-none overflow-hidden outline-none block touch-pan-y ${bgClass}`}
-                  rows={1}
+                  rows={3}
                 />
               )}
             </div>

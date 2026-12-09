@@ -682,7 +682,14 @@ export default function CalendarView({
         onClick={(e) => {
           e.stopPropagation();
           triggerHaptic('light');
-          setIsDatePickerOpen(true);
+          const now = new Date();
+          const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const hasTodayDiary = (diaries || []).some((d) => d?.date === todayStr);
+          if (hasTodayDiary) {
+            setIsDatePickerOpen(true);
+          } else {
+            onNewDiaryForDate(todayStr);
+          }
         }}
         className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-stone-800 active:scale-95 transition-all cursor-pointer select-none"
         title="새 일기 작성 (날짜 선택)"
