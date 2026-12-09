@@ -131,7 +131,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
   const paperClass = PAPER_STYLES.find(p => p.id === diary?.paperStyle)?.class || 'paper-minimal-lined';
 
   return (
-    <div className="w-full h-full flex flex-col bg-[#fafafa] select-none pointer-events-none">
+    <div className="w-full h-full flex flex-col app-paper-bg select-none pointer-events-none">
       {/* 날짜 헤더 */}
       <div className="w-full px-6 pt-5 lg:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-1.5 shrink-0 relative z-20">
         <div className="flex items-end justify-between gap-3">
@@ -2289,7 +2289,7 @@ export default function DiaryCanvas({
     <div 
       ref={editorRootRef}
       style={{ height: 'var(--app-height, 100%)' }}
-      className="flex flex-col h-full bg-[#fafafa] select-none overflow-hidden relative"
+      className="flex flex-col h-full app-paper-bg select-none overflow-hidden relative"
     >
       {/* 
         ================================================================
@@ -2298,7 +2298,7 @@ export default function DiaryCanvas({
         - 이로써 상단 세로 공간을 최소화함
         ================================================================
       */}
-      <div className="w-full px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 flex lg:hidden items-center justify-between bg-[#fafafa] z-30 relative">
+      <div className="w-full px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 flex lg:hidden items-center justify-between bg-transparent z-30 relative">
         <div className="flex items-center space-x-2.5">
           <button
             onClick={() => {
@@ -2390,7 +2390,7 @@ export default function DiaryCanvas({
             WebkitBackfaceVisibility: 'hidden',
             zIndex: 20,
           }}
-          className="w-full flex-1 flex flex-col min-h-0 relative bg-[#fafafa]"
+          className="w-full flex-1 flex flex-col min-h-0 relative app-paper-bg"
         >
         {/* 
           ================================================================
@@ -2594,6 +2594,7 @@ export default function DiaryCanvas({
           isViewMode && !isContentOverflowing ? 'overflow-y-hidden' : 'overflow-y-auto'
         }`}
       >
+        <div className="min-h-full -mx-6 px-6 app-paper-bg">
         <div 
           ref={canvasContainerRef}
           onClick={(e) => {
@@ -3060,6 +3061,7 @@ export default function DiaryCanvas({
             className="w-full h-44 sm:h-52 shrink-0 pointer-events-none transition-[height] duration-200" 
           />
         )}
+        </div>
       </div>
     </div>
 

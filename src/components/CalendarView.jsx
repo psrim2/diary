@@ -424,7 +424,7 @@ export default function CalendarView({
 
   return (
     <div 
-      className="flex flex-col h-full bg-[#fafafa] px-6 pb-24 sm:pb-28 lg:pb-6 select-none overflow-hidden touch-none"
+      className="flex flex-col h-full bg-transparent px-6 pb-24 sm:pb-28 lg:pb-6 select-none overflow-hidden touch-none"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}

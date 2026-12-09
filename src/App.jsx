@@ -128,7 +128,7 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="w-full h-[100dvh] flex flex-col items-center justify-center p-6 bg-[#fafafa] text-stone-800 text-center font-sans">
+        <div className="w-full h-[100dvh] flex flex-col items-center justify-center p-6 app-paper-bg text-stone-800 text-center font-sans">
           <div className="max-w-md w-full bg-white p-6 rounded-2xl border border-stone-200 shadow-lg space-y-4">
             <h2 className="text-xl font-bold text-stone-900">다이어리를 불러오는 중 문제가 발생했습니다</h2>
             <p className="text-sm text-stone-600 leading-relaxed">
@@ -950,7 +950,7 @@ function DiaryMainApp({ onOpenAdmin }) {
   return (
     <div className={`w-full ${
       isListView ? 'h-auto min-h-[100dvh] lg:h-[100dvh] overflow-visible lg:overflow-hidden' : 'h-[100dvh] overflow-hidden'
-    } flex flex-col items-center justify-start font-sans text-stone-800 relative p-0 bg-[#fafafa]`}>
+    } flex flex-col items-center justify-start font-sans text-stone-800 relative p-0 bg-transparent`}>
       {/* 
         모바일 & 태블릿 세로(<1024px): 100% 전체화면 핏 (100dvh, 테두리 없음), 단일 화면 전환식 (달력/목록 ↔ 작성창)
         - 다이어리 상세 입력창은 최대 크기(max-w-2xl) 유지 및 가로 중앙 정렬
@@ -958,14 +958,14 @@ function DiaryMainApp({ onOpenAdmin }) {
       */}
       <div className={`w-full ${
         isListView ? 'h-auto min-h-full lg:h-screen overflow-visible lg:overflow-hidden' : 'h-full lg:h-screen overflow-hidden'
-      } flex flex-col lg:flex-row bg-[#fafafa]`}>
+      } flex flex-col lg:flex-row bg-transparent`}>
         
         {/* ================================================================ */}
         {/* [좌측 패널] 캘린더 / 목록 (모바일 & 태블릿 세로에서는 editor 모드일 때 숨김, 와이드 대화면은 가변 40vw로 표시) */}
         {/* ================================================================ */}
         <div className={`${
           isListView ? 'h-auto min-h-full lg:h-full overflow-visible lg:overflow-hidden' : 'h-full overflow-hidden'
-        } flex-col bg-[#fafafa] ${
+        } flex-col app-paper-bg ${
           currentView === 'editor' ? 'hidden lg:flex' : 'flex'
         } w-full lg:w-[40vw] lg:shrink-0 lg:border-r lg:border-stone-200/90`}>
           <div className={`w-full flex-1 flex flex-col ${
@@ -1036,7 +1036,7 @@ function DiaryMainApp({ onOpenAdmin }) {
         {/* ================================================================ */}
         {/* [우측 패널] 다이어리 상세 작성창 (모바일 & 태블릿 세로는 editor 모드일 때만 표시, 태블릿 가로/PC는 항상 2분할로 표시) */}
         {/* ================================================================ */}
-        <div className={`h-full flex-col min-w-0 bg-[#fafafa] overflow-hidden ${
+        <div className={`h-full flex-col min-w-0 app-paper-bg overflow-hidden ${
           currentView === 'editor' ? 'flex flex-1 w-full' : 'hidden lg:flex lg:flex-1'
         }`}>
           <DiaryCanvas

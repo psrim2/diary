@@ -141,7 +141,7 @@ export default function SideMenuDrawer({
       <div
         role="dialog"
         aria-modal="true"
-        className="fixed top-0 left-0 bottom-0 z-50 w-[300px] max-w-[85vw] bg-[#fafafa] shadow-2xl flex flex-col justify-between border-r border-stone-200/90 animate-slideInLeft overflow-hidden"
+        className="fixed top-0 left-0 bottom-0 z-50 w-[300px] max-w-[85vw] app-paper-bg shadow-2xl flex flex-col justify-between border-r border-stone-200/90 animate-slideInLeft overflow-hidden"
       >
         {/* 상단 헤더 & 컨텐츠 영역 */}
         <div className="flex-1 flex flex-col overflow-y-auto">

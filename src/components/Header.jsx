@@ -30,7 +30,7 @@ export default function Header({
   };
 
   return (
-    <header className="px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 bg-[#fafafa]">
+    <header className="px-6 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 bg-transparent">
       {/* 1. 최상단: [맨 왼쪽 3선(☰) 메뉴 버튼] ── [타이틀 (한 줄 표기, 변경은 좌측 메뉴 > 설정에서 진행)] */}
       <div className="flex items-center justify-between">
         <div className="flex items-center flex-1 min-w-0">

@@ -126,7 +126,7 @@ export default function YearlyCalendarModal({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex flex-col justify-start bg-[#fafafa] text-black px-6 pb-6 select-none overflow-hidden h-[100dvh] animate-fadeIn"
+      className="fixed inset-0 z-50 flex flex-col justify-start app-paper-bg text-black px-6 pb-6 select-none overflow-hidden h-[100dvh] animate-fadeIn"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
