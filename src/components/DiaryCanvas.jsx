@@ -166,10 +166,10 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
       </div>
 
       {/* 속지 컨텐츠 (상단 블랙 라인과 좌우 정렬 일치) */}
-      <div className="flex-1 w-full overflow-hidden px-6 relative">
+      <div className="flex-1 w-full overflow-hidden px-6 relative flex flex-col">
         <div 
-          style={{ minHeight: '100%', height: '100%' }}
-          className={`w-full relative isolate ${paperClass}`}
+          style={{ minHeight: '100%' }}
+          className={`flex-1 w-full relative isolate ${paperClass}`}
         >
           {/* 드로잉 스트로크 */}
           {strokeBands.map((band) => (
@@ -1474,29 +1474,57 @@ export default function DiaryCanvas({
       });
     });
 
-    // 2) 내용이 있는 기존 텍스트 블록들의 바닥 Y 좌표 계산 (중복 겹침 방지)
+    // 2) 내용이 있는 기존 텍스트 블록들의 실제 렌더링된 바닥 Y 좌표 계산 (여러 줄·자동 줄바꿈 겹침 완전 방지)
     const nonEmptyBlocks = textBlocks.filter((tb) => tb.text && tb.text.trim().length > 0);
+    const sRatio = scaleRatioRef.current || scaleRatio || 1;
+    const canvasRect = canvasContainerRef.current?.getBoundingClientRect() || null;
     let maxTextBottomY = 0;
+
     nonEmptyBlocks.forEach((tb) => {
-      const lineCount = Math.max(1, (tb.text || '').split('\n').length);
-      const approxHeight = Math.max(28, lineCount * (tb.fontSize || 18) * 1.5) * (tb.scale || 1);
-      const bottom = (tb.y || 0) + approxHeight;
-      if (bottom > maxTextBottomY) {
-        maxTextBottomY = bottom;
+      let bottomCanonical = 0;
+      const taEl = textareaRefs.current?.[tb.id];
+      const wrapperEl = taEl?.parentElement;
+
+      if (wrapperEl && canvasRect) {
+        const wrapperRect = wrapperEl.getBoundingClientRect();
+        if (wrapperRect.height > 0) {
+          bottomCanonical = (wrapperRect.bottom - canvasRect.top) / sRatio;
+        }
+      } else if (taEl) {
+        const renderedH = Math.max(taEl.offsetHeight, taEl.scrollHeight) + 14;
+        bottomCanonical = (tb.y || 0) + (renderedH * (tb.scale || 1)) / sRatio;
+      }
+
+      if (bottomCanonical <= 0) {
+        // DOM 참조가 없을 때 폴백: 자동 줄바꿈과 기본 3줄 높이·패딩을 함께 고려
+        const fontSize = tb.fontSize || 18;
+        const boxWidth = typeof tb.width === 'number' ? tb.width : CANONICAL_WIDTH;
+        const charsPerLine = Math.max(8, Math.floor((boxWidth - 14) / (fontSize * 0.85)));
+        const lines = (tb.text || '').split('\n');
+        let visualLines = 0;
+        lines.forEach((line) => {
+          visualLines += Math.max(1, Math.ceil((line.length || 1) / charsPerLine));
+        });
+        const approxHeight = (Math.max(fontSize * 1.5 * 3, visualLines * fontSize * 1.5) + 14) * (tb.scale || 1);
+        bottomCanonical = (tb.y || 0) + approxHeight;
+      }
+
+      if (bottomCanonical > maxTextBottomY) {
+        maxTextBottomY = bottomCanonical;
       }
     });
 
     let newY = 6;
     if (maxDrawingY > 0) {
       // 드로잉이 끝나는 시점 바로 아래에 생성 (기존보다 한 칸 위로 타이트하게 배치)
-      newY = Math.max(6, Math.round(maxDrawingY + 4));
+      newY = Math.max(6, Math.ceil(maxDrawingY + 4));
       // 만약 이미 그 아래에 작성된 글상자가 있다면 겹치지 않게 그 아래로 배치
       if (maxTextBottomY > newY) {
-        newY = Math.max(6, Math.round(maxTextBottomY + 4));
+        newY = Math.max(6, Math.ceil(maxTextBottomY + 8));
       }
     } else {
       if (maxTextBottomY > 0) {
-        newY = Math.max(6, Math.round(maxTextBottomY + 4));
+        newY = Math.max(6, Math.ceil(maxTextBottomY + 8));
       } else {
         newY = 6;
       }
@@ -2594,7 +2622,7 @@ export default function DiaryCanvas({
           isViewMode && !isContentOverflowing ? 'overflow-y-hidden' : 'overflow-y-auto'
         }`}
       >
-        <div className="min-h-full -mx-6 px-6 app-paper-bg">
+        <div className={`min-h-full -mx-6 px-6 app-paper-bg flex flex-col ${isViewMode && !isContentOverflowing ? 'h-full' : ''}`}>
         <div 
           ref={canvasContainerRef}
           onClick={(e) => {
@@ -2646,7 +2674,6 @@ export default function DiaryCanvas({
           }}
           style={{
             minHeight: isViewMode && !isContentOverflowing ? '100%' : `${paperHeightPx}px`,
-            height: isViewMode && !isContentOverflowing ? '100%' : undefined,
             touchAction: isViewMode 
               ? (isContentOverflowing ? 'pan-y' : 'pan-x') 
               : (activeToolMode === 'pen' ? 'none' : 'pan-y'),
@@ -2654,7 +2681,7 @@ export default function DiaryCanvas({
             userSelect: 'none',
             WebkitUserSelect: 'none',
           }}
-          className={`w-full relative isolate ${currentPaperClass} transition-colors duration-200 select-none`}
+          className={`flex-1 w-full relative isolate ${currentPaperClass} transition-colors duration-200 select-none`}
         >
         {/* (1-A) 생성 순서(layerOrder)별 드로잉 밴드 캔버스 레이어 */}
         {strokeBands.map((band) => (
