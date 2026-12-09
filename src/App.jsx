@@ -358,6 +358,7 @@ function DiaryMainApp({ onOpenAdmin }) {
     return null;
   });
   const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [authError, setAuthError] = useState(null);
 
@@ -408,9 +409,61 @@ function DiaryMainApp({ onOpenAdmin }) {
     }
   }, [diaries]);
 
-  // 1. Firebase 인증 상태 감지 및 자동 로그인 유지 / 최초 실행 시 계정 연동 확인 팝업 표시
+  // 1. Firebase 인증 상태 감지 및 리디렉션 로그인 결과 동기화
+  //    - iOS/PWA에서 구글 로그인 복귀 직후 getRedirectResult 완료 전 onAuthStateChanged(null)이 먼저 오며
+  //      "계정 연동 안내" 팝업이 다시 뜨는 시간차(Race Condition)를 원천 차단
   useEffect(() => {
+    let isMounted = true;
+    let latestAuthUser = undefined; // undefined: 최초 인증 확인 대기 중
+    let redirectCheckDone = false;
+
+    try {
+      const pendingTs = Number(localStorage.getItem('analog_diary_auth_pending_ts') || '0');
+      if (pendingTs > 0 && Date.now() - pendingTs < 120000) {
+        setIsLoggingIn(true);
+      } else if (pendingTs > 0) {
+        localStorage.removeItem('analog_diary_auth_pending_ts');
+      }
+    } catch (e) {}
+
+    const evaluateAuthReady = () => {
+      if (!isMounted) return;
+
+      // 로그인 유저가 확인되면 즉시 연동 완료 처리 (안내 팝업·로딩 모두 종료)
+      if (latestAuthUser) {
+        try {
+          localStorage.removeItem('analog_diary_auth_pending_ts');
+          localStorage.setItem('analog_diary_account_prompt_seen', 'true');
+        } catch (e) {}
+        setIsAccountPromptOpen(false);
+        setIsLoggingIn(false);
+        setIsAuthLoading(false);
+        return;
+      }
+
+      // onAuthStateChanged 첫 응답과 handleRedirectLoginResult 확인이 모두 끝날 때까지 안내 팝업 보류
+      if (latestAuthUser === undefined || !redirectCheckDone) {
+        return;
+      }
+
+      try {
+        localStorage.removeItem('analog_diary_auth_pending_ts');
+      } catch (e) {}
+      setIsLoggingIn(false);
+      setIsAuthLoading(false);
+
+      let hasSeenPrompt = null;
+      try {
+        hasSeenPrompt = localStorage.getItem('analog_diary_account_prompt_seen');
+      } catch (e) {}
+      if (!hasSeenPrompt) {
+        setIsAccountPromptOpen(true);
+      }
+    };
+
     const unsubscribeAuth = subscribeToAuthChanges((currentUser) => {
+      if (!isMounted) return;
+      latestAuthUser = currentUser || null;
       if (currentUser) {
         const userSnapshot = {
           uid: currentUser.uid,
@@ -421,29 +474,24 @@ function DiaryMainApp({ onOpenAdmin }) {
         try {
           localStorage.setItem('analog_diary_auth_user', JSON.stringify(userSnapshot));
           localStorage.setItem('analog_diary_account_prompt_seen', 'true');
+          localStorage.removeItem('analog_diary_auth_pending_ts');
         } catch (e) {}
         setUser(currentUser);
-        setIsAccountPromptOpen(false);
       } else {
         try {
           localStorage.removeItem('analog_diary_auth_user');
         } catch (e) {}
         setUser(null);
-        let hasSeenPrompt = null;
-        try {
-          hasSeenPrompt = localStorage.getItem('analog_diary_account_prompt_seen');
-        } catch (e) {}
-        if (!hasSeenPrompt) {
-          setIsAccountPromptOpen(true);
-        }
       }
-      setIsAuthLoading(false);
+      evaluateAuthReady();
     });
 
-    // 모바일/PWA 리디렉션 로그인 복귀 시 결과 처리
+    // 모바일/PWA 리디렉션 로그인 복귀 시 결과 처리 (완료 전까지 미로그인 팝업 보류)
     handleRedirectLoginResult()
       .then((redirectUser) => {
+        if (!isMounted) return;
         if (redirectUser) {
+          latestAuthUser = redirectUser;
           recordUserConnection(redirectUser).catch(() => {});
           const userSnapshot = {
             uid: redirectUser.uid,
@@ -454,16 +502,23 @@ function DiaryMainApp({ onOpenAdmin }) {
           try {
             localStorage.setItem('analog_diary_auth_user', JSON.stringify(userSnapshot));
             localStorage.setItem('analog_diary_account_prompt_seen', 'true');
+            localStorage.removeItem('analog_diary_auth_pending_ts');
           } catch (e) {}
           setUser(redirectUser);
-          setIsAccountPromptOpen(false);
         }
       })
       .catch((err) => {
         console.warn('[Auth] 리디렉션 로그인 결과 확인:', err);
+      })
+      .finally(() => {
+        redirectCheckDone = true;
+        evaluateAuthReady();
       });
 
-    return () => unsubscribeAuth();
+    return () => {
+      isMounted = false;
+      unsubscribeAuth();
+    };
   }, []);
 
   // 2. 로그인된 사용자의 Firestore 실시간 동기화 (일기 목록 + 다이어리 이름)
@@ -626,17 +681,32 @@ function DiaryMainApp({ onOpenAdmin }) {
   // 구글 로그인 핸들러
   const handleGoogleLogin = async () => {
     setAuthError(null);
+    // 구글 로그인 창을 여는 즉시 "계정 연동 안내" 팝업을 닫고 "연동 중..." 상태로 전환
+    // -> iOS 인증 시트가 닫히고 Firebase 토큰 검증이 끝나는 시간차(0.5~2초) 동안 안내 팝업이 다시 보이는 혼란 방지
+    setIsAccountPromptOpen(false);
+    setIsLoggingIn(true);
+    try {
+      localStorage.setItem('analog_diary_auth_pending_ts', String(Date.now()));
+    } catch (e) {}
+
     try {
       const loggedInUser = await loginWithGoogle();
       if (loggedInUser) {
         try {
           localStorage.setItem('analog_diary_account_prompt_seen', 'true');
+          localStorage.removeItem('analog_diary_auth_pending_ts');
         } catch (e) {}
         setIsAccountPromptOpen(false);
+        setIsLoggingIn(false);
         setUser(loggedInUser);
       }
     } catch (err) {
       console.error('[Auth] 구글 로그인 실패:', err);
+      try {
+        localStorage.removeItem('analog_diary_auth_pending_ts');
+      } catch (e) {}
+      setIsLoggingIn(false);
+
       const code = String(err?.code || '').toLowerCase();
       const message = String(err?.message || '').toLowerCase();
 
@@ -1111,8 +1181,35 @@ function DiaryMainApp({ onOpenAdmin }) {
         </div>
       </div>
 
-        {/* (1) 앱 최초 실행 시: 구글 계정 연동 여부 확인 팝업 */}
-        {!isAuthLoading && isAccountPromptOpen && (
+        {/* (0) 구글 계정 연동 진행 중 오버레이 (인증 시트 복귀 후 토큰 확인 시간차 동안 안내 팝업 대신 깔끔하게 노출) */}
+        {isLoggingIn && !user && (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/35 backdrop-blur-xs p-4 animate-fadeIn">
+            <div className="bg-white w-full max-w-[260px] rounded-3xl shadow-2xl border border-neutral-200 px-6 py-6 flex flex-col items-center text-center">
+              <div className="w-7 h-7 rounded-full border-[2.5px] border-neutral-200 border-t-black animate-spin mb-3.5" />
+              <p className="text-sm font-black text-black tracking-tight">
+                구글 계정 연동 중...
+              </p>
+              <p className="text-[11px] text-neutral-500 mt-1">
+                잠시만 기다려 주세요
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    localStorage.removeItem('analog_diary_auth_pending_ts');
+                  } catch (e) {}
+                  setIsLoggingIn(false);
+                }}
+                className="mt-4 px-3.5 py-1.5 rounded-full text-[11px] font-semibold text-neutral-500 hover:text-black hover:bg-neutral-100 transition cursor-pointer"
+              >
+                취소
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* (1) 앱 최초 실행 시: 구글 계정 연동 여부 확인 팝업 (연동 중이거나 이미 로그인된 경우 절대 미노출) */}
+        {!isAuthLoading && !isLoggingIn && !user && isAccountPromptOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fadeIn">
             <div className="bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-neutral-200 p-6 flex flex-col items-center text-center">
               <h3 className="text-base sm:text-lg font-black text-black tracking-tight">
