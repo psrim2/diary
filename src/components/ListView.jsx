@@ -535,14 +535,15 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           }`}
         >
           <div className="diary-list-card-date-wrapper flex items-center">
-            <div className="relative inline-flex items-center">
+            {isToday ? (
+              <span className="diary-list-card-today-badge w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#1e1e1e] text-white inline-flex items-center justify-center font-bold text-sm sm:text-base tracking-tight leading-none shadow-2xs shrink-0">
+                {dayNum}
+              </span>
+            ) : (
               <span className="diary-list-card-day-number text-xl sm:text-2xl font-black text-black tracking-tight leading-none">
                 {dayNum}
               </span>
-              {isToday && (
-                <span className="diary-list-card-today-dot absolute -top-0.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-black block select-none pointer-events-none" />
-              )}
-            </div>
+            )}
             <span className="diary-list-card-day-name text-xl sm:text-2xl font-black text-black tracking-tight leading-none ml-2">
               {dayEn}
             </span>
@@ -920,20 +921,20 @@ function ThumbnailItem({
         <span className="thumbnail-day-name text-[10px] sm:text-[11px] font-bold text-neutral-400 mt-0.5 tracking-wider">
           {dayEn}
         </span>
-        {/* 휴일명 고정 슬롯 (휴일 없어도 동일 높이 유지하여 카드 높이 일치) */}
-        <div className="thumbnail-holiday-slot h-2.5 sm:h-3 flex items-center justify-center mt-0.5 overflow-hidden">
+        {/* 휴일명 고정 슬롯 (공휴일 텍스트와 키 큰 스티커 사이 여유 간격 확보) */}
+        <div className="thumbnail-holiday-slot h-3 sm:h-3.5 flex items-center justify-center mt-0.5 overflow-hidden">
           {holiday ? (
             <span className="thumbnail-holiday-name text-[8px] sm:text-[9px] font-semibold text-[#ff6b00] truncate max-w-full px-0.5 leading-none">
               {holiday.name}
             </span>
           ) : (
-            <div className="thumbnail-holiday-empty h-2.5 sm:h-3" />
+            <div className="thumbnail-holiday-empty h-3 sm:h-3.5" />
           )}
         </div>
       </div>
 
       {/* 하단: 날짜 옆 스티커 / 없는 경우 달력과 동일하게 점(dot) 표시 (고정 높이 슬롯: width 90%, 최대 50px) */}
-      <div className={`thumbnail-sticker-slot ${hasSticker ? (isStickerImage ? 'slot-has-image' : 'slot-has-emoji') : 'slot-has-dot'} w-full min-h-[52px] flex items-center justify-center mt-0.5 overflow-visible shrink-0`}>
+      <div className={`thumbnail-sticker-slot ${hasSticker ? (isStickerImage ? 'slot-has-image' : 'slot-has-emoji') : 'slot-has-dot'} w-full min-h-[52px] flex items-center justify-center mt-1.5 overflow-visible shrink-0`}>
         {hasSticker ? (
           isStickerImage ? (
             <img
@@ -1011,8 +1012,12 @@ export default function ListView({
   const isUserTouchingRef = useRef(false);
   const touchStartYRef = useRef(0);
 
-  // 모바일 여부 판별 헬퍼
+  // 모바일 여부 및 iOS(아이폰/아이패드) 판별 헬퍼
   const isMobile = () => typeof window !== 'undefined' && window.innerWidth < 1024;
+  const isIOSDevice =
+    typeof navigator !== 'undefined' &&
+    (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
   // 현재 스크롤 위치 (모바일: window.scrollY, 데스크톱: listContainerRef.scrollTop)
   const getScrollTop = () => {
@@ -1523,23 +1528,25 @@ export default function ListView({
         </div>
       )}
 
-      {/* 2.5. 갤럭시 / 안드로이드 & 원핸드 조작용 플로팅 최상단 스크롤 버튼 (맨 위로 ↑) */}
-      <button
-        type="button"
-        onClick={() => {
-          triggerHaptic('light');
-          scrollToPos(0, 'smooth');
-        }}
-        className={`floating-scroll-to-top-btn fixed right-[30px] bottom-24 z-40 w-11 h-11 rounded-full bg-white/95 text-neutral-800 border border-black/10 shadow-md flex items-center justify-center hover:bg-neutral-50 active:scale-95 transition-all duration-300 cursor-pointer select-none ${
-          showScrollTopBtn ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-3 pointer-events-none'
-        }`}
-        title="맨 위로 스크롤"
-        aria-label="맨 위로 이동"
-      >
-        <ArrowUp size={20} strokeWidth={2.4} />
-      </button>
+      {/* 2.5. 갤럭시 / 안드로이드 전용 플로팅 최상단 스크롤 버튼 (iOS는 상태바 탭 기본 지원·PC 2분할에서는 숨김) */}
+      {!isIOSDevice && (
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic('light');
+            scrollToPos(0, 'smooth');
+          }}
+          className={`floating-scroll-to-top-btn fixed right-[32px] bottom-24 z-40 w-10 h-10 rounded-full bg-white/85 backdrop-blur-xs text-neutral-700 border border-black/10 shadow-sm flex lg:hidden items-center justify-center hover:bg-white active:scale-95 transition-all duration-300 cursor-pointer select-none ${
+            showScrollTopBtn ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-3 pointer-events-none'
+          }`}
+          title="맨 위로 스크롤"
+          aria-label="맨 위로 이동"
+        >
+          <ArrowUp size={18} strokeWidth={2.4} />
+        </button>
+      )}
 
-      {/* 3. 우측 하단 플로팅 새 일기 작성 버튼 (+) 및 날짜 선택 모달 */}
+      {/* 3. 우측 하단 플로팅 새 일기 작성 버튼 (+) — 모바일 전용 (PC 2분할에서는 숨김) */}
       <button
         type="button"
         onClick={() => {
@@ -1553,7 +1560,7 @@ export default function ListView({
             onNewDiary(todayStr);
           }
         }}
-        className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer select-none"
+        className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex lg:hidden items-center justify-center hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer select-none"
         title="새 일기 작성 (날짜 선택)"
       >
         <Plus size={28} strokeWidth={2.6} />

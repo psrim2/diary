@@ -702,7 +702,7 @@ export default function CalendarView({
             onNewDiaryForDate(todayStr);
           }
         }}
-        className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer select-none"
+        className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex lg:hidden items-center justify-center hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer select-none"
         title="새 일기 작성 (날짜 선택)"
       >
         <Plus size={28} strokeWidth={2.6} />

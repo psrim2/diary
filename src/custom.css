@@ -216,7 +216,10 @@
 }
 .diary-list-card-date-wrapper {}
 .diary-list-card-day-number {}
-.diary-list-card-today-dot {}
+.diary-list-card-today-badge {
+  /* 목록 오늘 표시 날짜 원형 배지 (달력·썸네일과 동일) */
+  background-color: var(--color-today-badge);
+}
 .diary-list-card-day-name {}
 .diary-list-card-sticker-img {
   /* 목록 카드 내 대표 스티커 이미지 */
