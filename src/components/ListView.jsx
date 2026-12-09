@@ -471,10 +471,14 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
 
   return (
     <div 
-      className={`diary-item diary-list-card-item ${mood ? 'item-has-sticker' : 'item-no-sticker'} ${isMoodImage ? 'item-sticker-type-image' : mood ? 'item-sticker-type-emoji' : 'item-sticker-type-none'} ${hasBodyContent ? 'item-has-content' : 'item-no-content'} ${isToday ? 'item-is-today' : ''} ${isSelected ? 'item-is-selected' : ''} relative rounded-3xl transition-all duration-250 select-none ${
-        isDeleting ? 'max-h-0 opacity-0 mb-0 py-0 overflow-hidden' : 'mb-4'
+      className={`diary-item diary-list-card-item ${mood ? 'item-has-sticker' : 'item-no-sticker'} ${isMoodImage ? 'item-sticker-type-image' : mood ? 'item-sticker-type-emoji' : 'item-sticker-type-none'} ${hasBodyContent ? 'item-has-content' : 'item-no-content'} ${isToday ? 'item-is-today' : ''} ${isSelected ? 'item-is-selected' : ''} relative transition-all duration-250 select-none ${
+        isDeleting ? 'max-h-0 opacity-0 py-0 overflow-hidden' : ''
       }`}
     >
+      {/* 날짜-날짜 사이(및 월 헤더 하단 첫 일기 상단) 중간 구분 스트로크 */}
+      <div className="diary-list-item-divider mx-2 h-[1px] bg-[#222]" />
+
+      <div className="relative overflow-x-hidden">
       {/* [뒷면 삭제 액션: 고정 후 직접 클릭 시에만 삭제] */}
       <div 
         className="diary-list-card-delete-action absolute inset-y-0 right-0 w-24 flex items-center justify-center cursor-pointer z-0 pr-2"
@@ -494,18 +498,14 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
         </div>
       </div>
 
-      {/* [앞면: 박스 묶음 전체 슬라이딩 (배경 삭제 버튼 z-0 위에 위치하되 sticky 헤더 z-30 아래로 슬라이드되도록 z-[1] 적용)] */}
+      {/* [앞면: 일자 일기 영역 전체 슬라이딩 (라운드·외곽 보더 제거, 불투명 페이퍼 배경 유지)] */}
       <div
         style={{
           transform: `translateX(${translateX}px)`,
           transition: isSwiping ? 'none' : 'transform 0.22s cubic-bezier(0.25, 1, 0.5, 1)',
         }}
-        className={`diary-list-card-inner relative z-[1] app-paper-bg rounded-3xl shadow-xs cursor-pointer touch-pan-y ${
-          hasBodyContent ? 'pt-4 px-4 pb-3 sm:pt-5 sm:px-5 sm:pb-4' : 'px-5 py-3 sm:px-6 sm:py-3.5'
-        } ${
-          isSelected
-            ? 'border border-stone-200/90 lg:border-2 lg:border-black lg:shadow-sm'
-            : 'border border-stone-200/90'
+        className={`diary-list-card-inner relative z-[1] app-paper-bg cursor-pointer touch-pan-y ${
+          hasBodyContent ? 'pt-4 px-2 pb-5 sm:pt-5 sm:px-2 sm:pb-6' : 'px-2 py-4 sm:py-5'
         }`}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -564,9 +564,9 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           ) : null}
         </div>
 
-        {/* 박스 본문: 내용이 있을 때만 상단 1px solid #222 구분선 및 속지 칸 표시 (상하 여백 타이트하게 트리밍) */}
+        {/* 박스 본문: 내용이 있을 때만 일·요일 아래 투명도 0.1 연한 구분선 및 속지 칸 표시 */}
         {hasBodyContent && (
-        <div ref={cardPaperRef} className="diary-list-card-body relative z-0 w-full border-t border-[#222] pt-1.5 overflow-hidden flex justify-center">
+        <div ref={cardPaperRef} className="diary-list-card-body relative z-0 w-full border-t border-black/10 pt-1.5 overflow-hidden flex justify-center">
           <div
             style={{
               width: `${CANONICAL_WIDTH * previewScale}px`,
@@ -744,6 +744,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           </div>
         </div>
         )}
+      </div>
       </div>
     </div>
   );
@@ -1275,7 +1276,7 @@ export default function ListView({
             return (
               <div key={key} id={`month-group-${key}`} className="relative">
                 {/* 8. 목록 월, 년도 영문 표기 sticky: z-30 및 불투명 종이 배경(app-paper-bg)으로 카드 스크롤 시 최상위 고정 유지 */}
-                <div className="sticky top-0 z-30 app-paper-bg pt-3.5 pb-2 -mx-4 px-6 border-b border-stone-200/60 shadow-xs">
+                <div className="sticky top-0 z-30 app-paper-bg pt-3.5 pb-2 -mx-4 px-6 border-b border-stone-200/50">
                   <div className="flex items-end justify-between">
                     <div className="text-5xl sm:text-6xl font-black text-black leading-none tracking-tight select-none">
                       {group.month}
@@ -1311,7 +1312,7 @@ export default function ListView({
                     ))}
                   </div>
                 ) : (
-                  <div className="space-y-4 pt-3">
+                  <div className="pt-2">
                     {group.items.map((diary) => (
                       <div key={diary.id} id={`diary-card-${diary.date}`}>
                         <DiaryCard
