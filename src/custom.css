@@ -250,7 +250,7 @@
 .calendar-year-text {}
 .calendar-month-name {}
 .calendar-header-divider {
-  /* 요일 상단 1px 가로 구분선 */
+  /* 요일 상단 2px 가로 구분선 */
 }
 .calendar-weekday-header {
   /* 요일 헤더 전체 컨테이너 */

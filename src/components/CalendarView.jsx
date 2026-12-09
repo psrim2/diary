@@ -479,11 +479,11 @@ export default function CalendarView({
           </div>
         </div>
 
-        {/* 상단 블랙 가로 구분선 (1px) */}
-        <div className="calendar-header-divider w-full h-[1px] bg-black mt-2 sm:mt-2.5" />
+        {/* 상단 블랙 가로 구분선 (2px) */}
+        <div className="calendar-header-divider w-full h-[2px] bg-black mt-2 sm:mt-2.5" />
 
-        {/* 요일 헤더: S(오렌지)  M  T  W  T  F  S(오렌지) - 세로 폭 슬림하게 최적화 */}
-        <div className="calendar-weekday-header grid grid-cols-7 gap-1 pt-1.5 pb-1 sm:pt-2 sm:pb-1.5 text-center border-b border-black/80">
+        {/* 요일 헤더: S(오렌지)  M  T  W  T  F  S(오렌지) - 하단 언더바 opacity 0.5 */}
+        <div className="calendar-weekday-header grid grid-cols-7 gap-1 pt-1.5 pb-1 sm:pt-2 sm:pb-1.5 text-center border-b border-black/50">
           {daysOfWeek.map((day, idx) => (
             <div
               key={idx}
