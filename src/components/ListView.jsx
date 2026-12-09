@@ -752,8 +752,53 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
   );
 }
 
-// 썸네일 그리드 셀 컴포넌트: 날짜(상단) + 스티커(하단) 상하 배치, 스티커 없으면 점(dot)
-function ThumbnailItem({ diary, onSelect, isSelected }) {
+// 썸네일 그리드 셀 컴포넌트: 날짜(상단) + 스티커(하단) 상하 배치, 꾹 누르면 삭제 버튼 노출
+function ThumbnailItem({
+  diary,
+  onSelect,
+  onDelete,
+  isSelected,
+  isDeleteMode = false,
+  onEnterDeleteMode,
+  onExitDeleteMode,
+}) {
+  const [isDeleting, setIsDeleting] = useState(false);
+  const longPressTimerRef = useRef(null);
+  const longPressTriggeredRef = useRef(false);
+  const pressStartRef = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    };
+  }, []);
+
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const startLongPress = (clientX, clientY) => {
+    clearLongPressTimer();
+    longPressTriggeredRef.current = false;
+    pressStartRef.current = { x: clientX, y: clientY };
+    longPressTimerRef.current = setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      triggerHaptic('medium');
+      onEnterDeleteMode?.();
+    }, 450);
+  };
+
+  const checkLongPressMove = (clientX, clientY) => {
+    if (!longPressTimerRef.current) return;
+    const dx = Math.abs(clientX - pressStartRef.current.x);
+    const dy = Math.abs(clientY - pressStartRef.current.y);
+    if (dx > 8 || dy > 8) {
+      clearLongPressTimer();
+    }
+  };
   const dateParts = diary?.date ? String(diary.date).split('-') : [];
   const year = dateParts[0] && !isNaN(parseInt(dateParts[0], 10)) ? parseInt(dateParts[0], 10) : 2026;
   const month = dateParts[1] && !isNaN(parseInt(dateParts[1], 10)) ? parseInt(dateParts[1], 10) - 1 : 10;
@@ -806,7 +851,40 @@ function ThumbnailItem({ diary, onSelect, isSelected }) {
   return (
     <div
       id={`diary-card-${diary.date}`}
-      onClick={() => onSelect(diary)}
+      onTouchStart={(e) => {
+        if (isDeleteMode) return;
+        const t = e.touches?.[0];
+        if (t) startLongPress(t.clientX, t.clientY);
+      }}
+      onTouchMove={(e) => {
+        const t = e.touches?.[0];
+        if (t) checkLongPressMove(t.clientX, t.clientY);
+      }}
+      onTouchEnd={clearLongPressTimer}
+      onTouchCancel={clearLongPressTimer}
+      onMouseDown={(e) => {
+        if (e.button !== 0 || isDeleteMode) return;
+        startLongPress(e.clientX, e.clientY);
+      }}
+      onMouseMove={(e) => checkLongPressMove(e.clientX, e.clientY)}
+      onMouseUp={clearLongPressTimer}
+      onMouseLeave={clearLongPressTimer}
+      onContextMenu={(e) => {
+        e.preventDefault();
+      }}
+      onClick={(e) => {
+        if (longPressTriggeredRef.current) {
+          longPressTriggeredRef.current = false;
+          e.stopPropagation();
+          return;
+        }
+        if (isDeleteMode) {
+          e.stopPropagation();
+          onExitDeleteMode?.();
+          return;
+        }
+        onSelect(diary);
+      }}
       className={`diary-item diary-thumbnail-item ${
         hasSticker ? 'item-has-sticker' : 'item-no-sticker'
       } ${
@@ -815,10 +893,12 @@ function ThumbnailItem({ diary, onSelect, isSelected }) {
           : isShortEmojiOrSymbol
           ? 'item-sticker-type-emoji'
           : 'item-sticker-type-dot'
-      } ${isToday ? 'item-is-today' : ''} ${
+      } ${isToday ? 'item-is-today' : ''} ${isDeleteMode ? 'item-is-delete-mode' : ''} ${
         isHolidayOrWeekend ? (holiday ? 'item-is-holiday' : 'item-is-weekend') : 'item-is-weekday'
-      } bg-[rgba(255,255,255,0.5)] border border-[rgba(0,0,0,0.04)] hover:border-black/10 rounded-2xl pt-2.5 px-2.5 pb-4 sm:pt-3 sm:px-3 sm:pb-5 flex flex-col items-center justify-between cursor-pointer active:scale-95 transition-all w-full select-none`}
-      title={`${diary.date} 일기 보기`}
+      } relative bg-[rgba(255,255,255,0.5)] border border-[rgba(0,0,0,0.04)] hover:border-black/10 rounded-2xl pt-2.5 px-2.5 pb-4 sm:pt-3 sm:px-3 sm:pb-5 flex flex-col items-center justify-between cursor-pointer active:scale-95 transition-all w-full select-none ${
+        isDeleting ? 'opacity-0 scale-90 pointer-events-none' : ''
+      }`}
+      title={`${diary.date} 일기 보기 (길게 눌러 삭제)`}
     >
       {/* 상단: 날짜 (오늘인 경우 달력과 동일하게 블랙 원형 배지 표기 + 요일 + 휴일명 슬롯 고정 높이) */}
       <div className="thumbnail-date-container flex flex-col items-center leading-none shrink-0">
@@ -871,6 +951,36 @@ function ThumbnailItem({ diary, onSelect, isSelected }) {
           <span className="thumbnail-sticker-dot w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#84cc16] select-none block shadow-2xs" />
         )}
       </div>
+
+      {/* 썸네일 롱프레스(꾹 누르기) 시 노출되는 삭제 오버레이 및 삭제 버튼 */}
+      {isDeleteMode && (
+        <div
+          className="thumbnail-delete-overlay absolute inset-0 z-20 rounded-2xl bg-black/45 backdrop-blur-[1px] flex flex-col items-center justify-center gap-2 animate-fadeIn"
+          onClick={(e) => {
+            e.stopPropagation();
+            onExitDeleteMode?.();
+          }}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              triggerHaptic('medium');
+              setIsDeleting(true);
+              setTimeout(() => {
+                onDelete?.(diary.id);
+                onExitDeleteMode?.();
+              }, 160);
+            }}
+            className="thumbnail-delete-btn px-3 py-1.5 rounded-full bg-red-500 hover:bg-red-600 active:scale-95 text-white text-xs font-bold shadow-md flex items-center gap-1 transition cursor-pointer"
+            title="일기 삭제"
+          >
+            <Trash2 size={13} strokeWidth={2.4} />
+            <span>삭제</span>
+          </button>
+          <span className="text-[10px] font-medium text-white/85 select-none">취소하려면 터치</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -894,6 +1004,7 @@ export default function ListView({
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [openSwipeCardId, setOpenSwipeCardId] = useState(null);
+  const [deleteTargetThumbnailId, setDeleteTargetThumbnailId] = useState(null);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [showScrollTopBtn, setShowScrollTopBtn] = useState(false);
   const listContainerRef = useRef(null);
@@ -938,6 +1049,9 @@ export default function ListView({
   useEffect(() => {
     const handleWindowScroll = () => {
       if (!isActive) return;
+      if (deleteTargetThumbnailId) {
+        setDeleteTargetThumbnailId(null);
+      }
       if (isMobile()) {
         const st = window.scrollY || document.documentElement.scrollTop || 0;
         setShowScrollTopBtn(st > 250);
@@ -946,7 +1060,7 @@ export default function ListView({
 
     window.addEventListener('scroll', handleWindowScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleWindowScroll);
-  }, [isActive]);
+  }, [isActive, deleteTargetThumbnailId]);
 
   // 상단 상태바 또는 외부 이벤트 트리거 시 최상단으로 스크롤 이동
   useEffect(() => {
@@ -1021,16 +1135,14 @@ export default function ListView({
     };
   }, [isActive, isReturningFromEditor, savedScrollTop, onRestoreScrollComplete]);
 
-  // 모바일 상단 스티키 탭 바(.app-header-nav-bar) 하단 오프셋 계산 헬퍼 (PC에서는 컨테이너 바깥에 있으므로 0)
+  // 모바일 상단 스티키 헤더(.app-main-header: 타이틀 + 3탭) 높이 계산 헬퍼 (PC에서는 컨테이너 바깥에 있으므로 0)
   const getStickyHeaderOffset = () => {
     if (!isMobile()) return 0;
     const raw = getComputedStyle(document.documentElement).getPropertyValue('--app-header-height');
     const parsed = parseFloat(raw);
     if (!isNaN(parsed) && parsed > 0) return parsed;
-    const navEl = document.querySelector('.app-header-nav-bar');
-    if (!navEl) return 0;
-    const stickyTop = parseFloat(window.getComputedStyle(navEl).top) || 0;
-    return Math.round(stickyTop + navEl.getBoundingClientRect().height);
+    const headerEl = document.querySelector('.app-main-header');
+    return headerEl ? Math.round(headerEl.getBoundingClientRect().height) : 0;
   };
 
   // 컨테이너 내부의 임의 요소(중첩 relative 부모 포함)의 정확한 스크롤 Top 계산 헬퍼
@@ -1245,6 +1357,9 @@ export default function ListView({
         isUserTouchingRef.current = false;
       }}
       onClick={(e) => {
+        if (deleteTargetThumbnailId && !e.target.closest('.diary-thumbnail-item')) {
+          setDeleteTargetThumbnailId(null);
+        }
         // 검색창 및 버튼 외의 빈 배경 터치/클릭 시 키보드를 깔끔하게 내림
         if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON' && !e.target.closest('button')) {
           if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
@@ -1253,9 +1368,12 @@ export default function ListView({
         }
       }}
       onScroll={(e) => {
-        // 스크롤 시 열려 있는 스와이프 삭제 카드가 있으면 제자리로 복귀
+        // 스크롤 시 열려 있는 스와이프 삭제 카드 / 썸네일 삭제 모드가 있으면 제자리로 복귀
         if (openSwipeCardId) {
           setOpenSwipeCardId(null);
+        }
+        if (deleteTargetThumbnailId) {
+          setDeleteTargetThumbnailId(null);
         }
         // 사용자가 터치로 직접 스크롤을 30px 이상 의미있게 내렸을 때 키보드 내림 처리
         const currentScroll = e.currentTarget.scrollTop;
@@ -1370,6 +1488,10 @@ export default function ListView({
                         diary={diary}
                         isSelected={selectedDiaryId === diary.id || (selectedDate && selectedDate === diary.date)}
                         onSelect={handleSelectCard}
+                        onDelete={onDeleteDiary}
+                        isDeleteMode={deleteTargetThumbnailId === diary.id}
+                        onEnterDeleteMode={() => setDeleteTargetThumbnailId(diary.id)}
+                        onExitDeleteMode={() => setDeleteTargetThumbnailId(null)}
                       />
                     ))}
                   </div>
@@ -1396,7 +1518,7 @@ export default function ListView({
           })}
 
           <div className="diary-list-footer-hint text-center text-[11px] text-neutral-400 font-medium pt-2 select-none">
-            {isThumbnailView ? '썸네일을 누르면 일기 상세로 이동해요' : '← 카드를 좌측으로 슬라이딩하면 삭제할 수 있어요'}
+            {isThumbnailView ? '썸네일을 꾹 누르면 삭제할 수 있어요' : '← 일기를 좌측으로 슬라이딩하면 삭제할 수 있어요'}
           </div>
         </div>
       )}

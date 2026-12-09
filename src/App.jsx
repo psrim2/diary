@@ -960,14 +960,13 @@ function DiaryMainApp({ onOpenAdmin }) {
     <div className={`w-full ${
       isListView ? 'h-auto min-h-[100dvh] lg:h-[100dvh] overflow-visible lg:overflow-hidden' : 'h-[100dvh] overflow-hidden'
     } flex flex-col items-center justify-start font-sans text-neutral-800 relative p-0 bg-transparent`}>
-      {/* 모바일 상단 인디케이터(상태바)와 종이 질감 배경 사이 경계를 자연스럽게 녹이는 상단 페더링 그라데이션 */}
+      {/* 모바일 상단 인디케이터(상태바) safe-area 배경 캡 (텍스트가 아닌 배경 단차만 자연스럽게 연결) */}
       <div
         aria-hidden="true"
         className="ios-indicator-top-feather fixed top-0 left-0 right-0 z-[45] pointer-events-none lg:hidden"
         style={{
-          height: 'calc(env(safe-area-inset-top, 0px) + 8px)',
-          background:
-            'linear-gradient(to bottom, #f7f7f7 0%, #f7f7f7 env(safe-area-inset-top, 0px), rgba(247, 247, 247, 0.55) calc(env(safe-area-inset-top, 0px) + 3px), rgba(247, 247, 247, 0) 100%)',
+          height: 'env(safe-area-inset-top, 0px)',
+          backgroundColor: '#f7f7f7',
         }}
       />
       {/* 

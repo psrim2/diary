@@ -2327,7 +2327,17 @@ export default function DiaryCanvas({
         ================================================================
       */}
       <div className="w-full px-6 pt-[calc(0.375rem+env(safe-area-inset-top,0px))] pb-2 shrink-0 flex lg:hidden items-center justify-between bg-transparent z-30 relative">
-        <div className="flex items-center space-x-2.5">
+        {/* 에디터/뷰 상단 인디케이터와 종이 질감 경계를 부드럽게 연결하는 배경 전용 페더링 */}
+        <div
+          aria-hidden="true"
+          className="ios-indicator-bg-feather absolute top-0 left-0 right-0 z-0 pointer-events-none"
+          style={{
+            height: 'calc(env(safe-area-inset-top, 0px) + 32px)',
+            background:
+              'linear-gradient(to bottom, #f7f7f7 0%, #f7f7f7 env(safe-area-inset-top, 0px), rgba(247, 247, 247, 0.78) calc(env(safe-area-inset-top, 0px) + 8px), rgba(247, 247, 247, 0.36) calc(env(safe-area-inset-top, 0px) + 18px), rgba(247, 247, 247, 0) 100%)',
+          }}
+        />
+        <div className="relative z-10 flex items-center space-x-2.5">
           <button
             onClick={() => {
               triggerHaptic('light');
@@ -2345,7 +2355,7 @@ export default function DiaryCanvas({
 
         {/* 모바일 화면 전용 상단 우측 버튼: 뷰 모드일 때는 [ 연필(편집) ], 편집 모드일 때는 [ 취소(라인 버튼) ] + [ ✔(저장 완료) ] */}
         {isViewMode ? (
-          <div className="flex items-center space-x-2">
+          <div className="relative z-10 flex items-center space-x-2">
             <button
               type="button"
               onClick={() => {
@@ -2367,7 +2377,7 @@ export default function DiaryCanvas({
             </button>
           </div>
         ) : (
-          <div className="flex items-center space-x-2">
+          <div className="relative z-10 flex items-center space-x-2">
             <button
               type="button"
               onClick={handleCancelEdit}
