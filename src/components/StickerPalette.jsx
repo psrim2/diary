@@ -245,14 +245,14 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
     >
       {/* 1. 세로 사이즈 고정: 70vh */}
       <div
-        className="decoration-palette bg-white w-full sm:max-w-md border border-stone-200 rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[70vh] max-h-[70vh] animate-slideUp sm:animate-none"
+        className="decoration-palette bg-white w-full sm:max-w-md border border-neutral-200 rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col h-[70vh] max-h-[70vh] animate-slideUp sm:animate-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 상단 헤더 */}
-        <div className="p-3.5 border-b border-stone-100 flex items-center justify-between bg-[#fafafa] shrink-0">
+        <div className="p-3.5 border-b border-neutral-100 flex items-center justify-between bg-[#fafafa] shrink-0">
           <div className="flex items-center space-x-2">
-            <Sparkles size={16} className="text-stone-700" />
-            <h3 className="font-bold text-sm text-stone-900">스티커 보관함</h3>
+            <Sparkles size={16} className="text-neutral-700" />
+            <h3 className="font-bold text-sm text-neutral-900">스티커 보관함</h3>
           </div>
 
           <div className="flex items-center space-x-2">
@@ -270,7 +270,7 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploading}
-                className="flex items-center space-x-1 px-2.5 py-1 text-xs bg-stone-900 hover:bg-black text-white rounded-lg font-medium active:scale-95 transition shadow-2xs disabled:opacity-50 cursor-pointer"
+                className="flex items-center space-x-1 px-2.5 py-1 text-xs bg-neutral-900 hover:bg-black text-white rounded-lg font-medium active:scale-95 transition shadow-2xs disabled:opacity-50 cursor-pointer"
                 title="내 기기에서 직접 스티커/GIF를 추가하여 MY 카테고리에 등록"
               >
                 {isUploading ? (
@@ -290,7 +290,7 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
                 setIsDeleteMode(false);
                 onClose();
               }}
-              className="px-2 py-1 text-xs text-stone-500 hover:text-stone-900 font-medium rounded-md hover:bg-stone-200/60 transition cursor-pointer"
+              className="px-2 py-1 text-xs text-neutral-500 hover:text-neutral-900 font-medium rounded-md hover:bg-neutral-200/60 transition cursor-pointer"
             >
               닫기
             </button>
@@ -298,7 +298,7 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
         </div>
 
         {/* 2. 하위 카테고리 탭: 어드민 순서 반영 (표정, 날씨, 기념일, 'ㅣ', MY, 스티커 하위 카테고리들) */}
-        <div className="flex items-center border-b border-stone-100 bg-[#f5f5f5]/60 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap px-2.5 py-1.5 gap-1 shrink-0">
+        <div className="flex items-center border-b border-neutral-100 bg-[#f5f5f5]/60 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap px-2.5 py-1.5 gap-1 shrink-0">
           {/* 표정 (고정 1) */}
           <button
             type="button"
@@ -308,8 +308,8 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
             }}
             className={`shrink-0 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
               selectedCategory === 'emotion'
-                ? 'font-bold text-black bg-white shadow-2xs border border-stone-200/80'
-                : 'text-stone-400 hover:text-stone-700 hover:bg-stone-200/50'
+                ? 'font-bold text-black bg-white shadow-2xs border border-neutral-200/80'
+                : 'text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/50'
             }`}
           >
             표정
@@ -324,8 +324,8 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
             }}
             className={`shrink-0 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
               selectedCategory === 'weather'
-                ? 'font-bold text-black bg-white shadow-2xs border border-stone-200/80'
-                : 'text-stone-400 hover:text-stone-700 hover:bg-stone-200/50'
+                ? 'font-bold text-black bg-white shadow-2xs border border-neutral-200/80'
+                : 'text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/50'
             }`}
           >
             날씨
@@ -340,15 +340,15 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
             }}
             className={`shrink-0 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
               selectedCategory === 'anniversary'
-                ? 'font-bold text-black bg-white shadow-2xs border border-stone-200/80'
-                : 'text-stone-400 hover:text-stone-700 hover:bg-stone-200/50'
+                ? 'font-bold text-black bg-white shadow-2xs border border-neutral-200/80'
+                : 'text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/50'
             }`}
           >
             기념일
           </button>
 
           {/* 'ㅣ' 구분선 (어드민처럼 고정 카테고리 옆 구분선) */}
-          <span className="shrink-0 px-1 text-stone-300 font-bold select-none text-xs leading-none">
+          <span className="shrink-0 px-1 text-neutral-300 font-bold select-none text-xs leading-none">
             |
           </span>
 
@@ -361,13 +361,13 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
             }}
             className={`shrink-0 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
               selectedCategory === 'my'
-                ? 'font-bold text-black bg-white shadow-2xs border border-stone-200/80'
-                : 'text-stone-400 hover:text-stone-700 hover:bg-stone-200/50'
+                ? 'font-bold text-black bg-white shadow-2xs border border-neutral-200/80'
+                : 'text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/50'
             }`}
           >
             MY
             {filteredItems.length > 0 && selectedCategory === 'my' && (
-              <span className="ml-1 text-[10px] px-1.5 py-0.2 bg-stone-200 text-stone-800 rounded-full font-bold">
+              <span className="ml-1 text-[10px] px-1.5 py-0.2 bg-neutral-200 text-neutral-800 rounded-full font-bold">
                 {filteredItems.length}
               </span>
             )}
@@ -384,8 +384,8 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
               }}
               className={`shrink-0 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 selectedCategory === cat.id
-                  ? 'font-bold text-black bg-white shadow-2xs border border-stone-200/80'
-                  : 'text-stone-400 hover:text-stone-700 hover:bg-stone-200/50'
+                  ? 'font-bold text-black bg-white shadow-2xs border border-neutral-200/80'
+                  : 'text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/50'
               }`}
             >
               {cat.label}
@@ -410,12 +410,12 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
         {/* 카테고리별 에셋 그리드 목록 (고정 높이 내 flex-1 스크롤) */}
         <div className="p-4 overflow-y-auto flex-1 no-scrollbar">
           {isLoading && selectedCategory !== 'my' && selectedCategory !== 'sticker' ? (
-            <p className="text-xs text-stone-400 text-center py-8">
+            <p className="text-xs text-neutral-400 text-center py-8">
               에셋을 불러오는 중입니다...
             </p>
           ) : filteredItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-10 text-center space-y-2">
-              <p className="text-xs text-stone-400">
+              <p className="text-xs text-neutral-400">
                 {selectedCategory === 'my'
                   ? '등록된 내 스티커가 없습니다.'
                   : selectedCategory === 'emotion'
@@ -430,12 +430,12 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="text-xs text-stone-800 underline font-semibold mt-1 cursor-pointer hover:text-black"
+                  className="text-xs text-neutral-800 underline font-semibold mt-1 cursor-pointer hover:text-black"
                 >
                   + 내 기기에서 직접 스티커 추가하기
                 </button>
               ) : (
-                <p className="text-[11px] text-stone-400 mt-0.5">
+                <p className="text-[11px] text-neutral-400 mt-0.5">
                   해당 카테고리는 관리자 페이지에서 에셋을 등록하고 관리합니다.
                 </p>
               )}
@@ -443,7 +443,7 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
           ) : (
             <>
               {selectedCategory === 'my' && !isDeleteMode && (
-                <p className="text-[11px] text-stone-400 text-center mb-2.5">
+                <p className="text-[11px] text-neutral-400 text-center mb-2.5">
                   스티커를 꾹~ 누르면 삭제할 수 있어요
                 </p>
               )}
@@ -454,13 +454,13 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isUploading}
-                    className="w-full p-2 border-2 border-dashed border-stone-300 hover:border-black rounded-xl bg-stone-50 hover:bg-white flex flex-col items-center justify-center space-y-1.5 transition active:scale-95 group cursor-pointer"
+                    className="w-full p-2 border-2 border-dashed border-neutral-300 hover:border-black rounded-xl bg-neutral-50 hover:bg-white flex flex-col items-center justify-center space-y-1.5 transition active:scale-95 group cursor-pointer"
                     title="내 기기에서 새 스티커 추가"
                   >
-                    <div className="w-10 h-10 rounded-full bg-stone-200/80 flex items-center justify-center text-stone-600 group-hover:bg-black group-hover:text-white transition-colors">
+                    <div className="w-10 h-10 rounded-full bg-neutral-200/80 flex items-center justify-center text-neutral-600 group-hover:bg-black group-hover:text-white transition-colors">
                       <Plus size={18} strokeWidth={2.5} />
                     </div>
-                    <span className="text-[10px] text-stone-600 font-bold truncate w-full text-center">
+                    <span className="text-[10px] text-neutral-600 font-bold truncate w-full text-center">
                       스티커 추가
                     </span>
                   </button>
@@ -497,14 +497,14 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
                           });
                           onClose();
                         }}
-                        className={`sticker-palette-item sticker-item-${item.category || selectedCategory || 'sticker'} sticker-category-${item.category || selectedCategory || 'sticker'} ${isGifItem ? 'sticker-type-gif' : 'sticker-type-image'} w-full p-2 border border-stone-200/80 rounded-xl hover:border-black hover:shadow-xs bg-white flex flex-col items-center justify-center space-y-1.5 transition active:scale-95 group cursor-pointer relative ${
+                        className={`sticker-palette-item sticker-item-${item.category || selectedCategory || 'sticker'} sticker-category-${item.category || selectedCategory || 'sticker'} ${isGifItem ? 'sticker-type-gif' : 'sticker-type-image'} w-full p-2 border border-neutral-200/80 rounded-xl hover:border-black hover:shadow-xs bg-white flex flex-col items-center justify-center space-y-1.5 transition active:scale-95 group cursor-pointer relative ${
                           isDeleteMode && selectedCategory === 'my' ? 'animate-pulse' : ''
                         }`}
                         title={item.name || item.fileName}
                       >
                         {/* 4. GIF 카테고리 따로 분류 없이 스티커에 GIF 뱃지 표시 */}
                         {isGifItem && (
-                          <span className="sticker-gif-badge absolute top-1 right-1 text-[8px] px-1 bg-stone-900/80 text-white rounded font-bold pointer-events-none">
+                          <span className="sticker-gif-badge absolute top-1 right-1 text-[8px] px-1 bg-neutral-900/80 text-white rounded font-bold pointer-events-none">
                             GIF
                           </span>
                         )}
@@ -514,7 +514,7 @@ export default function StickerPalette({ isOpen, onClose, onAddSticker }) {
                           style={{ imageRendering: '-webkit-optimize-contrast' }}
                           className="sticker-palette-img w-12 h-12 object-contain group-hover:scale-105 transition-transform select-none pointer-events-none"
                         />
-                        <span className="sticker-palette-label text-[10px] text-stone-600 truncate w-full text-center font-medium select-none">
+                        <span className="sticker-palette-label text-[10px] text-neutral-600 truncate w-full text-center font-medium select-none">
                           {item.name || item.fileName}
                         </span>
                       </button>

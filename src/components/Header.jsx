@@ -41,7 +41,7 @@ export default function Header({
               triggerHaptic('light');
               setIsDrawerOpen(true);
             }}
-            className="app-header-menu-btn -ml-1.5 mr-2.5 p-1.5 rounded-xl text-stone-900 hover:bg-stone-200/70 active:scale-95 transition cursor-pointer shrink-0 flex items-center justify-center relative z-20"
+            className="app-header-menu-btn -ml-1.5 mr-2.5 p-1.5 rounded-xl text-neutral-900 hover:bg-neutral-200/70 active:scale-95 transition cursor-pointer shrink-0 flex items-center justify-center relative z-20"
             title="메뉴 열기"
             aria-label="메뉴 열기"
           >
@@ -65,7 +65,7 @@ export default function Header({
             className={`app-header-tab-btn tab-calendar text-base pb-1 transition-all select-none cursor-pointer ${
               currentView === 'calendar'
                 ? 'is-active font-black text-black border-b-2 border-black'
-                : 'font-semibold text-stone-400 hover:text-stone-700 border-b-2 border-transparent'
+                : 'font-semibold text-neutral-400 hover:text-neutral-700 border-b-2 border-transparent'
             }`}
           >
             달력
@@ -79,7 +79,7 @@ export default function Header({
             className={`app-header-tab-btn tab-list text-base pb-1 transition-all select-none cursor-pointer ${
               currentView === 'list'
                 ? 'is-active font-black text-black border-b-2 border-black'
-                : 'font-semibold text-stone-400 hover:text-stone-700 border-b-2 border-transparent'
+                : 'font-semibold text-neutral-400 hover:text-neutral-700 border-b-2 border-transparent'
             }`}
           >
             목록
@@ -98,7 +98,7 @@ export default function Header({
               className={`app-header-thumbnail-toggle-btn h-7 px-2.5 sm:px-3 rounded-full border transition-all flex items-center justify-center cursor-pointer select-none shrink-0 active:scale-95 ${
                 isThumbnailView
                   ? 'is-active bg-black text-white border-black shadow-xs'
-                  : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-50 shadow-2xs'
+                  : 'bg-white text-neutral-700 border-neutral-200/80 hover:bg-neutral-50 shadow-2xs'
               }`}
               title={isThumbnailView ? '일반 목록으로 보기' : '썸네일 격자로 보기'}
               aria-label="썸네일 격자 보기 토글"
@@ -115,7 +115,7 @@ export default function Header({
               triggerHaptic('light');
               onGoToToday();
             }}
-            className="app-header-today-btn h-7 px-3.5 rounded-full bg-white border border-stone-300 shadow-2xs hover:bg-stone-50 active:scale-95 transition-all flex items-center justify-center font-bold text-xs text-stone-800 cursor-pointer select-none shrink-0"
+            className="app-header-today-btn h-7 px-3.5 rounded-full bg-white border border-neutral-200/80 shadow-2xs hover:bg-neutral-50 active:scale-95 transition-all flex items-center justify-center font-bold text-xs text-neutral-800 cursor-pointer select-none shrink-0"
             title="오늘 날짜로 이동"
           >
             오늘

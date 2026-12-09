@@ -412,7 +412,7 @@ export default function RepStickerFullscreenModal({
                 }}
                 className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
                   stickerSubCat === sub.id
-                    ? 'bg-[#38bdf8] text-stone-950 font-bold shadow-xs'
+                    ? 'bg-[#38bdf8] text-neutral-950 font-bold shadow-xs'
                     : 'bg-white/10 text-white/70 hover:bg-white/20 hover:text-white'
                 }`}
               >

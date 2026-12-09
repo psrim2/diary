@@ -18,6 +18,7 @@ export default function CalendarView({
   selectedDate,
   onMonthChange,
   initialDate,
+  todayTrigger = 0,
   onOpenYearView
 }) {
   // 실제 오늘 날짜 기준
@@ -61,9 +62,17 @@ export default function CalendarView({
 
   const handleGoToToday = () => {
     const now = new Date();
+    internalMonthUpdateRef.current = false;
     setCurrentDate(new Date(now.getFullYear(), now.getMonth(), 1));
     setYearViewYear(now.getFullYear());
   };
+
+  // 상단 헤더 [오늘] 버튼 클릭 시 달력을 즉시 이번 달(오늘)로 이동
+  useEffect(() => {
+    if (todayTrigger > 0) {
+      handleGoToToday();
+    }
+  }, [todayTrigger]);
 
   // 상단 상태바 또는 헤더 탭 시 이번 달(오늘)로 이동
   useEffect(() => {
@@ -691,7 +700,7 @@ export default function CalendarView({
             onNewDiaryForDate(todayStr);
           }
         }}
-        className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-stone-800 active:scale-95 transition-all cursor-pointer select-none"
+        className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer select-none"
         title="새 일기 작성 (날짜 선택)"
       >
         <Plus size={28} strokeWidth={2.6} />

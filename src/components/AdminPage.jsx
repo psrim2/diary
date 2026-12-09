@@ -755,7 +755,7 @@ export default function AdminPage({ onBack }) {
   // 로딩 화면
   if (isAuthLoading) {
     return (
-      <div className="w-full h-full overflow-y-auto bg-stone-50">
+      <div className="w-full h-full overflow-y-auto bg-neutral-50">
         <div className="admin-page p-6 min-h-full flex items-center justify-center">
           <p>인증 상태를 확인하는 중입니다...</p>
         </div>
@@ -766,12 +766,12 @@ export default function AdminPage({ onBack }) {
   // 미로그인 또는 권한 없음(차단) 게이트 화면
   if (!isAuthorizedAdmin) {
     return (
-      <div className="w-full h-full overflow-y-auto bg-stone-50">
+      <div className="w-full h-full overflow-y-auto bg-neutral-50">
         <div className="admin-login-gate p-6 max-w-md mx-auto min-h-full flex flex-col justify-center">
           <button
             type="button"
             onClick={handleGoBack}
-            className="self-start mb-6 text-sm font-semibold text-stone-600 hover:text-black flex items-center space-x-1.5 px-3 py-1.5 rounded-xl hover:bg-stone-200/70 transition cursor-pointer"
+            className="self-start mb-6 text-sm font-semibold text-neutral-600 hover:text-black flex items-center space-x-1.5 px-3 py-1.5 rounded-xl hover:bg-neutral-200/70 transition cursor-pointer"
           >
             <ArrowLeft size={16} />
             <span>다이어리로 돌아가기</span>
@@ -815,7 +815,7 @@ export default function AdminPage({ onBack }) {
 
   // 관리자 대시보드 화면 (psrim2@gmail.com 로그인 완료 시)
   return (
-    <div className="w-full h-full overflow-y-auto bg-stone-50 text-stone-900">
+    <div className="w-full h-full overflow-y-auto bg-neutral-50 text-neutral-900">
       <div className="admin-dashboard p-6 max-w-[1200px] w-full mx-auto min-h-full pb-20">
         {/* 상단 관리자 정보 및 로그아웃 */}
         <header className="admin-header flex flex-wrap items-center justify-between border-b pb-4 mb-6 gap-3">
@@ -823,7 +823,7 @@ export default function AdminPage({ onBack }) {
             <button
               type="button"
               onClick={handleGoBack}
-              className="p-2 -ml-1 text-stone-600 hover:text-stone-900 hover:bg-stone-200/70 rounded-xl transition cursor-pointer flex items-center justify-center"
+              className="p-2 -ml-1 text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/70 rounded-xl transition cursor-pointer flex items-center justify-center"
               title="다이어리로 돌아가기"
               aria-label="다이어리로 돌아가기"
             >
@@ -831,18 +831,18 @@ export default function AdminPage({ onBack }) {
             </button>
             <div>
               <h1 className="text-xl font-bold">꾸미기 에셋 관리자 대시보드</h1>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-stone-600 mt-0.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-neutral-600 mt-0.5">
                 <span>
                   접속 계정: <strong>{user.email}</strong>
                 </span>
-                <span className="text-stone-300">|</span>
+                <span className="text-neutral-300">|</span>
                 <button
                   type="button"
                   onClick={() => setIsUsersModalOpen(true)}
-                  className="inline-flex items-center text-stone-700 hover:text-black font-medium transition cursor-pointer group"
+                  className="inline-flex items-center text-neutral-700 hover:text-black font-medium transition cursor-pointer group"
                   title="클릭 시 연결된 구글 계정 목록 보기"
                 >
-                  <Users size={14} className="mr-1 text-stone-500 group-hover:text-black transition" />
+                  <Users size={14} className="mr-1 text-neutral-500 group-hover:text-black transition" />
                   다이어리 구글 계정 연결자:{' '}
                   <strong className="text-black ml-1 underline underline-offset-2">
                     {connectedUsersCount}명
@@ -855,14 +855,14 @@ export default function AdminPage({ onBack }) {
             <button
               type="button"
               onClick={handleGoBack}
-              className="px-3.5 py-1.5 border border-stone-300 bg-white hover:bg-stone-100 text-stone-700 text-sm font-medium rounded-xl transition cursor-pointer"
+              className="px-3.5 py-1.5 border border-neutral-200/90 bg-white hover:bg-neutral-100 text-neutral-700 text-sm font-medium rounded-xl transition cursor-pointer"
             >
               다이어리로 이동
             </button>
             <button
               type="button"
               onClick={handleAdminLogout}
-              className="px-3.5 py-1.5 border border-stone-400 bg-stone-100 hover:bg-stone-200 text-stone-800 text-sm font-medium rounded-xl transition cursor-pointer"
+              className="px-3.5 py-1.5 border border-neutral-200/90 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-sm font-medium rounded-xl transition cursor-pointer"
             >
               로그아웃
             </button>
@@ -874,24 +874,24 @@ export default function AdminPage({ onBack }) {
           {/* 1. 구글 계정 연결자 수 카드 */}
           <div
             onClick={() => setIsUsersModalOpen(true)}
-            className="p-4 border bg-white rounded-lg shadow-2xs flex items-center justify-between cursor-pointer hover:border-black hover:bg-stone-50/70 transition group"
+            className="p-4 border bg-white rounded-lg shadow-2xs flex items-center justify-between cursor-pointer hover:border-black hover:bg-neutral-50/70 transition group"
             title="클릭 시 구글 계정 연결자 상세 목록 보기"
           >
             <div>
-              <p className="text-xs font-semibold text-stone-500 mb-0.5 flex items-center">
+              <p className="text-xs font-semibold text-neutral-500 mb-0.5 flex items-center">
                 <span>다이어리 구글 계정 연결자</span>
-                <span className="ml-1 text-[11px] text-stone-400 group-hover:text-stone-800 transition">
+                <span className="ml-1 text-[11px] text-neutral-400 group-hover:text-neutral-800 transition">
                   (상세 &gt;)
                 </span>
               </p>
               <div className="flex items-baseline space-x-1.5">
-                <span className="text-2xl font-black tracking-tight text-stone-900">
+                <span className="text-2xl font-black tracking-tight text-neutral-900">
                   {connectedUsersCount}
                 </span>
-                <span className="text-xs text-stone-500 font-medium">명</span>
+                <span className="text-xs text-neutral-500 font-medium">명</span>
               </div>
             </div>
-            <div className="w-10 h-10 rounded-full bg-stone-100 group-hover:bg-black group-hover:text-white transition flex items-center justify-center text-stone-700">
+            <div className="w-10 h-10 rounded-full bg-neutral-100 group-hover:bg-black group-hover:text-white transition flex items-center justify-center text-neutral-700">
               <Users size={20} />
             </div>
           </div>
@@ -899,15 +899,15 @@ export default function AdminPage({ onBack }) {
           {/* 2. 등록된 꾸미기 에셋 수 카드 */}
           <div className="p-4 border bg-white rounded-lg shadow-2xs flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-stone-500 mb-0.5">등록된 꾸미기 에셋</p>
+              <p className="text-xs font-semibold text-neutral-500 mb-0.5">등록된 꾸미기 에셋</p>
               <div className="flex items-baseline space-x-1.5">
-                <span className="text-2xl font-black tracking-tight text-stone-900">
+                <span className="text-2xl font-black tracking-tight text-neutral-900">
                   {decorations.length}
                 </span>
-                <span className="text-xs text-stone-500 font-medium">개</span>
+                <span className="text-xs text-neutral-500 font-medium">개</span>
               </div>
             </div>
-            <div className="w-10 h-10 rounded-full bg-stone-100 flex items-center justify-center text-stone-700">
+            <div className="w-10 h-10 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-700">
               <Sparkles size={20} />
             </div>
           </div>
@@ -915,15 +915,15 @@ export default function AdminPage({ onBack }) {
           {/* 3. 에셋 카테고리 수 카드 */}
           <div className="p-4 border bg-white rounded-lg shadow-2xs flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-stone-500 mb-0.5">에셋 카테고리</p>
+              <p className="text-xs font-semibold text-neutral-500 mb-0.5">에셋 카테고리</p>
               <div className="flex items-baseline space-x-1.5">
-                <span className="text-2xl font-black tracking-tight text-stone-900">
+                <span className="text-2xl font-black tracking-tight text-neutral-900">
                   {allCategories.length}
                 </span>
-                <span className="text-xs text-stone-500 font-medium">개</span>
+                <span className="text-xs text-neutral-500 font-medium">개</span>
               </div>
             </div>
-            <div className="w-10 h-10 rounded-full bg-stone-100 flex items-center justify-center text-stone-700">
+            <div className="w-10 h-10 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-700">
               <Layers size={20} />
             </div>
           </div>
@@ -941,24 +941,24 @@ export default function AdminPage({ onBack }) {
             >
               <div className="flex items-center justify-between px-5 py-4 border-b">
                 <div className="flex items-center space-x-2">
-                  <Users size={18} className="text-stone-700" />
-                  <h3 className="font-bold text-base text-stone-900">
+                  <Users size={18} className="text-neutral-700" />
+                  <h3 className="font-bold text-base text-neutral-900">
                     구글 계정 연결자 ({connectedUsersCount}명)
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsUsersModalOpen(false)}
-                  className="p-1 text-stone-400 hover:text-black rounded-lg hover:bg-stone-100 transition cursor-pointer"
+                  className="p-1 text-neutral-400 hover:text-black rounded-lg hover:bg-neutral-100 transition cursor-pointer"
                   title="닫기"
                 >
                   <X size={18} />
                 </button>
               </div>
 
-              <div className="overflow-y-auto p-4 flex-1 divide-y divide-stone-100">
+              <div className="overflow-y-auto p-4 flex-1 divide-y divide-neutral-100">
                 {connectedUsers.length === 0 ? (
-                  <div className="text-center py-10 text-stone-500 text-sm">
+                  <div className="text-center py-10 text-neutral-500 text-sm">
                     아직 연결된 계정 정보가 없습니다.
                   </div>
                 ) : (
@@ -971,23 +971,23 @@ export default function AdminPage({ onBack }) {
                             <img
                               src={u.photoURL}
                               alt={u.displayName || u.email}
-                              className="w-9 h-9 rounded-full object-cover border border-stone-200 shrink-0"
+                              className="w-9 h-9 rounded-full object-cover border border-neutral-200 shrink-0"
                             />
                           ) : (
-                            <div className="w-9 h-9 rounded-full bg-stone-100 border border-stone-300 flex items-center justify-center text-xs font-bold text-stone-600 shrink-0">
+                            <div className="w-9 h-9 rounded-full bg-neutral-100 border border-neutral-300 flex items-center justify-center text-xs font-bold text-neutral-600 shrink-0">
                               {(u.displayName || u.email || 'U').charAt(0).toUpperCase()}
                             </div>
                           )}
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-stone-900 truncate">
+                            <p className="text-sm font-bold text-neutral-900 truncate">
                               {u.displayName || '이름 미지정'}
                             </p>
-                            <p className="text-xs text-stone-500 truncate">{u.email}</p>
+                            <p className="text-xs text-neutral-500 truncate">{u.email}</p>
                           </div>
                         </div>
                         <div className="text-right shrink-0 ml-3">
-                          <span className="text-[10px] text-stone-400 block">최근 접속</span>
-                          <span className="text-xs text-stone-600 font-medium">{lastDate}</span>
+                          <span className="text-[10px] text-neutral-400 block">최근 접속</span>
+                          <span className="text-xs text-neutral-600 font-medium">{lastDate}</span>
                         </div>
                       </div>
                     );
@@ -995,11 +995,11 @@ export default function AdminPage({ onBack }) {
                 )}
               </div>
 
-              <div className="px-5 py-3 border-t bg-stone-50 flex justify-end">
+              <div className="px-5 py-3 border-t bg-neutral-50 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setIsUsersModalOpen(false)}
-                  className="px-4 py-1.5 bg-black text-white text-xs font-bold rounded-lg hover:bg-stone-800 transition cursor-pointer"
+                  className="px-4 py-1.5 bg-black text-white text-xs font-bold rounded-lg hover:bg-neutral-800 transition cursor-pointer"
                 >
                   닫기
                 </button>
@@ -1010,11 +1010,11 @@ export default function AdminPage({ onBack }) {
 
       {/* [적용하기 / 취소] 액션 컨트롤 바 (상단 Sticky 고정) */}
       <section className={`admin-action-bar sticky top-0 z-30 border p-4 mb-6 backdrop-blur-xs shadow-sm flex flex-wrap items-center justify-between gap-3 transition-colors ${
-        hasPendingChanges ? 'bg-amber-50/95 border-amber-400' : 'bg-white/95'
+        hasPendingChanges ? 'bg-neutral-100/95 border-neutral-300' : 'bg-white/95'
       }`}>
         <div className="text-sm">
           {hasPendingChanges ? (
-            <span className="font-bold text-stone-900">
+            <span className="font-bold text-neutral-900">
               적용 대기 중인 변경사항:{' '}
               {[
                 pendingCategoryDiff.added.length > 0 && `카테고리 추가 ${pendingCategoryDiff.added.length}건`,
@@ -1028,7 +1028,7 @@ export default function AdminPage({ onBack }) {
                 .join(' / ')}
             </span>
           ) : (
-            <span className="text-stone-500">대기 중인 변경사항이 없습니다. (모든 수정·추가·삭제는 [적용하기] 클릭 시 반영됩니다)</span>
+            <span className="text-neutral-500">대기 중인 변경사항이 없습니다. (모든 수정·추가·삭제는 [적용하기] 클릭 시 반영됩니다)</span>
           )}
           {statusMessage && (
             <p
@@ -1037,7 +1037,7 @@ export default function AdminPage({ onBack }) {
                   ? 'text-red-600'
                   : statusMessage.includes('완료')
                   ? 'text-green-700'
-                  : 'text-stone-700'
+                  : 'text-neutral-700'
               }`}
             >
               {statusMessage}
@@ -1050,7 +1050,7 @@ export default function AdminPage({ onBack }) {
             type="button"
             onClick={handleCancelChanges}
             disabled={isApplying || !hasPendingChanges}
-            className="px-4 py-2 border border-stone-400 bg-white text-stone-800 text-sm font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2 border border-neutral-200/90 bg-white text-neutral-800 text-sm font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             취소
           </button>
@@ -1075,17 +1075,17 @@ export default function AdminPage({ onBack }) {
             </span>
           )}
         </div>
-        <p className="text-xs text-stone-500 mb-3">
+        <p className="text-xs text-neutral-500 mb-3">
           표정, 날씨, 기념일은 기본 고정 카테고리입니다. 스티커에 들어갈 하위 카테고리를 자유롭게 추가·삭제하고, 드래그하여 순서를 설정할 수 있습니다.
         </p>
 
         {/* 새 카테고리 추가 폼 */}
         <form
           onSubmit={handleAddCategory}
-          className="flex flex-wrap items-end gap-2 mb-4 p-3 bg-stone-50 border border-stone-200 rounded"
+          className="flex flex-wrap items-end gap-2 mb-4 p-3 bg-neutral-50 border border-neutral-200 rounded"
         >
           <div>
-            <label className="block text-xs font-semibold text-stone-600 mb-1">
+            <label className="block text-xs font-semibold text-neutral-600 mb-1">
               카테고리 이름 (예: 동물, 일상) <span className="text-red-500">*</span>
             </label>
             <input
@@ -1097,7 +1097,7 @@ export default function AdminPage({ onBack }) {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-stone-600 mb-1">
+            <label className="block text-xs font-semibold text-neutral-600 mb-1">
               영문 식별 ID (선택, 미입력 시 자동생성)
             </label>
             <input
@@ -1119,7 +1119,7 @@ export default function AdminPage({ onBack }) {
 
         {/* 추가/삭제 가능한 스티커 하위 카테고리 목록 & 드래그 앤 드롭 순서 변경 */}
         <div>
-          <h3 className="text-xs font-semibold text-stone-500 mb-2">
+          <h3 className="text-xs font-semibold text-neutral-500 mb-2">
             스티커 카테고리 목록 ({customCategories.length}개) - 카드를 원하는 위치로 드래그하여 순서를 바꾼 뒤 [적용하기]를 눌러 반영하세요
           </h3>
           <div className="flex flex-wrap gap-2">
@@ -1141,24 +1141,24 @@ export default function AdminPage({ onBack }) {
                   onTouchStart={() => handleTouchStart(index)}
                   onTouchMove={handleTouchMove}
                   onTouchEnd={handleTouchEnd}
-                  className={`flex items-center gap-1.5 px-3 py-2 border rounded text-xs text-stone-800 transition-all select-none cursor-grab active:cursor-grabbing ${
+                  className={`flex items-center gap-1.5 px-3 py-2 border rounded text-xs text-neutral-800 transition-all select-none cursor-grab active:cursor-grabbing ${
                     isDragging
-                      ? 'opacity-40 ring-2 ring-stone-400 border-dashed border-stone-500 scale-95 bg-stone-100'
+                      ? 'opacity-40 ring-2 ring-neutral-400 border-dashed border-neutral-500 scale-95 bg-neutral-100'
                       : isOver
-                      ? 'ring-2 ring-black bg-stone-200 border-black scale-105 shadow-sm'
+                      ? 'ring-2 ring-black bg-neutral-200 border-black scale-105 shadow-sm'
                       : isPendingAdd
                       ? 'bg-blue-50 border-dashed border-blue-500 text-blue-900'
-                      : 'bg-stone-100 border-stone-300 hover:border-stone-400 hover:bg-stone-50'
+                      : 'bg-neutral-100 border-neutral-300 hover:border-neutral-400 hover:bg-neutral-50'
                   }`}
                   title="드래그하여 순서 변경 (적용하기 클릭 시 저장)"
                 >
                   {/* 드래그 손잡이 아이콘 */}
-                  <span className="text-stone-400 hover:text-black shrink-0">
+                  <span className="text-neutral-400 hover:text-black shrink-0">
                     <GripVertical size={13} />
                   </span>
 
                   {/* 순서 번호 */}
-                  <span className="text-[11px] font-bold text-stone-400 shrink-0">
+                  <span className="text-[11px] font-bold text-neutral-400 shrink-0">
                     {index + 1}.
                   </span>
 
@@ -1166,8 +1166,8 @@ export default function AdminPage({ onBack }) {
                     <span className="text-[10px] font-bold text-blue-600 shrink-0">[추가 예정]</span>
                   )}
                   <span className="font-bold">{cat.label}</span>
-                  <span className="text-stone-500">({cat.id})</span>
-                  <span className="px-1.5 py-0.5 bg-white border border-stone-200 rounded-full text-[10px] text-stone-600 shrink-0">
+                  <span className="text-neutral-500">({cat.id})</span>
+                  <span className="px-1.5 py-0.5 bg-white border border-neutral-200 rounded-full text-[10px] text-neutral-600 shrink-0">
                     {assetCount}개
                   </span>
                   <button
@@ -1176,7 +1176,7 @@ export default function AdminPage({ onBack }) {
                       e.stopPropagation();
                       handleDeleteCategory(cat);
                     }}
-                    className="text-stone-400 hover:text-red-600 font-bold ml-1 p-0.5 transition cursor-pointer"
+                    className="text-neutral-400 hover:text-red-600 font-bold ml-1 p-0.5 transition cursor-pointer"
                     title={`${cat.label} 카테고리 삭제 예정 표시`}
                   >
                     ✕
@@ -1233,7 +1233,7 @@ export default function AdminPage({ onBack }) {
               className={`text-xs px-2.5 py-0.5 rounded-full border transition cursor-pointer ${
                 filterCategory === 'all'
                   ? 'bg-black text-white font-bold border-black'
-                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border-stone-300'
+                  : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200 border-neutral-300'
               }`}
               title="클릭 시 전체 에셋 목록 보기"
             >
@@ -1251,7 +1251,7 @@ export default function AdminPage({ onBack }) {
             className={`shrink-0 px-3 py-1 border text-xs cursor-pointer transition ${
               filterCategory === 'emotion'
                 ? 'bg-black text-white font-bold'
-                : 'bg-white text-stone-700 hover:bg-stone-50'
+                : 'bg-white text-neutral-700 hover:bg-neutral-50'
             }`}
             title="표정"
           >
@@ -1265,7 +1265,7 @@ export default function AdminPage({ onBack }) {
             className={`shrink-0 px-3 py-1 border text-xs cursor-pointer transition ${
               filterCategory === 'weather'
                 ? 'bg-black text-white font-bold'
-                : 'bg-white text-stone-700 hover:bg-stone-50'
+                : 'bg-white text-neutral-700 hover:bg-neutral-50'
             }`}
             title="날씨"
           >
@@ -1279,7 +1279,7 @@ export default function AdminPage({ onBack }) {
             className={`shrink-0 px-3 py-1 border text-xs cursor-pointer transition ${
               filterCategory === 'anniversary'
                 ? 'bg-black text-white font-bold'
-                : 'bg-white text-stone-700 hover:bg-stone-50'
+                : 'bg-white text-neutral-700 hover:bg-neutral-50'
             }`}
             title="기념일"
           >
@@ -1287,7 +1287,7 @@ export default function AdminPage({ onBack }) {
           </button>
 
           {/* 'ㅣ' 부분선 (구분선) */}
-          <span className="shrink-0 px-2 text-stone-300 font-bold select-none text-sm leading-none">
+          <span className="shrink-0 px-2 text-neutral-300 font-bold select-none text-sm leading-none">
             |
           </span>
 
@@ -1300,7 +1300,7 @@ export default function AdminPage({ onBack }) {
               className={`shrink-0 px-3 py-1 border text-xs cursor-pointer transition ${
                 filterCategory === cat.id
                   ? 'bg-black text-white font-bold'
-                  : 'bg-white text-stone-700 hover:bg-stone-50'
+                  : 'bg-white text-neutral-700 hover:bg-neutral-50'
               }`}
               title={cat.label}
             >
@@ -1310,15 +1310,15 @@ export default function AdminPage({ onBack }) {
         </div>
 
         {/* (2) 카테고리와 아이템 목록 사이의 서브 컨트롤 바 (하위 개념) */}
-        <div className="admin-list-sub-toolbar flex flex-wrap items-center justify-between gap-2 py-3 mb-4 border-b bg-stone-50/60 px-2 rounded">
-          <div className="text-xs text-stone-600 font-medium">
+        <div className="admin-list-sub-toolbar flex flex-wrap items-center justify-between gap-2 py-3 mb-4 border-b bg-neutral-50/60 px-2 rounded">
+          <div className="text-xs text-neutral-600 font-medium">
             현재 카테고리:{' '}
             <span className="font-bold text-black">
               {filterCategory === 'all'
                 ? '전체'
                 : allCategories.find((c) => c.id === filterCategory)?.label || filterCategory}
             </span>
-            <span className="text-stone-400 ml-1.5">
+            <span className="text-neutral-400 ml-1.5">
               ({filteredDecorations.length}개 등록됨)
             </span>
           </div>
@@ -1328,7 +1328,7 @@ export default function AdminPage({ onBack }) {
               type="button"
               onClick={() => listFileInputRef.current?.click()}
               disabled={isApplying}
-              className="flex items-center px-3 py-1.5 border border-black bg-black text-white text-xs font-bold hover:bg-stone-800 transition cursor-pointer disabled:opacity-40"
+              className="flex items-center px-3 py-1.5 border border-black bg-black text-white text-xs font-bold hover:bg-neutral-800 transition cursor-pointer disabled:opacity-40"
               title={
                 filterCategory !== 'all'
                   ? `'${allCategories.find((c) => c.id === filterCategory)?.label || filterCategory}' 카테고리에 파일 추가 (적용하기 클릭 시 반영)`
@@ -1360,7 +1360,7 @@ export default function AdminPage({ onBack }) {
         {isLoadingList ? (
           <p className="text-sm py-4">목록을 불러오는 중입니다...</p>
         ) : filteredPendingAdds.length === 0 && filteredDecorations.length === 0 ? (
-          <p className="text-sm text-stone-500 py-8 text-center bg-stone-50 border border-dashed rounded">
+          <p className="text-sm text-neutral-500 py-8 text-center bg-neutral-50 border border-dashed rounded">
             해당 카테고리에 등록된 에셋이 없습니다. 위의 [+ 파일 추가] 버튼을 누른 뒤 [적용하기]를 클릭해 등록해 주세요.
           </p>
         ) : (
@@ -1369,7 +1369,7 @@ export default function AdminPage({ onBack }) {
             {filteredPendingAdds.map((item) => (
               <li
                 key={item.tempId}
-                className={`admin-asset-item admin-asset-category-${item.category || 'sticker'} border-2 border-dashed border-black p-3 flex flex-col justify-between bg-stone-50`}
+                className={`admin-asset-item admin-asset-category-${item.category || 'sticker'} border-2 border-dashed border-black p-3 flex flex-col justify-between bg-neutral-50`}
               >
                 <div>
                   <div className="text-[11px] font-bold mb-1">[추가 예정]</div>
@@ -1412,7 +1412,7 @@ export default function AdminPage({ onBack }) {
                 <button
                   type="button"
                   onClick={() => handleRemovePendingAdd(item.tempId)}
-                  className="mt-3 w-full py-1 border border-stone-500 text-stone-700 text-xs bg-white"
+                  className="mt-3 w-full py-1 border border-neutral-500 text-neutral-700 text-xs bg-white"
                 >
                   추가 취소
                 </button>
@@ -1448,7 +1448,7 @@ export default function AdminPage({ onBack }) {
                       </div>
                     )}
 
-                    <div className="h-24 flex items-center justify-center bg-stone-50 mb-2 overflow-hidden">
+                    <div className="h-24 flex items-center justify-center bg-neutral-50 mb-2 overflow-hidden">
                       <img
                         src={upgradePresetSvgUrl(item.imageUrl)}
                         alt={currentName}
@@ -1486,7 +1486,7 @@ export default function AdminPage({ onBack }) {
                       ))}
                     </select>
 
-                    <p className="text-[11px] text-stone-400">
+                    <p className="text-[11px] text-neutral-400">
                       등록일: {formatDate(item)}
                     </p>
                   </div>
@@ -1496,7 +1496,7 @@ export default function AdminPage({ onBack }) {
                     onClick={() => handleTogglePendingDelete(item.id)}
                     className={`mt-3 w-full py-1 border text-xs ${
                       isMarkedForDelete
-                        ? 'border-stone-600 text-stone-800 bg-white'
+                        ? 'border-neutral-600 text-neutral-800 bg-white'
                         : 'border-red-500 text-red-600'
                     }`}
                   >
@@ -1514,7 +1514,7 @@ export default function AdminPage({ onBack }) {
             type="button"
             onClick={handleCancelChanges}
             disabled={isApplying || !hasPendingChanges}
-            className="px-4 py-2 border border-stone-400 bg-white text-stone-800 text-sm disabled:opacity-40"
+            className="px-4 py-2 border border-neutral-200/90 bg-white text-neutral-800 text-sm disabled:opacity-40"
           >
             취소
           </button>

@@ -149,7 +149,7 @@ export default function YearlyCalendarModal({
           <button
             type="button"
             onClick={() => setCurrentYear(prev => prev - 1)}
-            className="p-1 rounded-full hover:bg-black/5 text-stone-400 hover:text-black transition cursor-pointer"
+            className="p-1 rounded-full hover:bg-black/5 text-neutral-400 hover:text-black transition cursor-pointer"
             title="이전 해"
           >
             <ChevronLeft size={20} strokeWidth={2.5} />
@@ -160,7 +160,7 @@ export default function YearlyCalendarModal({
           <button
             type="button"
             onClick={() => setCurrentYear(prev => prev + 1)}
-            className="p-1 rounded-full hover:bg-black/5 text-stone-400 hover:text-black transition cursor-pointer"
+            className="p-1 rounded-full hover:bg-black/5 text-neutral-400 hover:text-black transition cursor-pointer"
             title="다음 해"
           >
             <ChevronRight size={20} strokeWidth={2.5} />
@@ -179,7 +179,7 @@ export default function YearlyCalendarModal({
             }
             onClose();
           }}
-          className="w-[44px] h-[44px] rounded-full bg-white border border-stone-300 shadow-xs flex items-center justify-center font-bold text-xs sm:text-sm text-stone-900 active:scale-95 hover:bg-stone-50 transition-all cursor-pointer select-none shrink-0"
+          className="w-[44px] h-[44px] rounded-full bg-white border border-neutral-200/80 shadow-xs flex items-center justify-center font-bold text-xs sm:text-sm text-neutral-900 active:scale-95 hover:bg-neutral-50 transition-all cursor-pointer select-none shrink-0"
           title="오늘 날짜로 이동"
         >
           오늘
@@ -245,7 +245,7 @@ export default function YearlyCalendarModal({
                   >
                     {isCellToday ? (
                       <span 
-                        className="w-4 h-4 sm:w-4.5 sm:h-4.5 rounded-full bg-stone-200 flex items-center justify-center select-none shrink-0"
+                        className="w-4 h-4 sm:w-4.5 sm:h-4.5 rounded-full bg-neutral-200 flex items-center justify-center select-none shrink-0"
                         title={`${c.dateStr} 오늘${hasDiary ? ' (일기 있음)' : ''}`}
                       >
                         {hasDiary ? (

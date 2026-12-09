@@ -158,15 +158,15 @@ export default function SideMenuDrawer({
       <div
         role="dialog"
         aria-modal="true"
-        className="fixed top-0 left-0 bottom-0 z-50 w-[300px] max-w-[85vw] bg-[#F8F8F8] shadow-2xl flex flex-col justify-between border-r border-stone-200/90 animate-slideInLeft overflow-hidden"
+        className="fixed top-0 left-0 bottom-0 z-50 w-[300px] max-w-[85vw] bg-[#F8F8F8] shadow-2xl flex flex-col justify-between border-r border-neutral-200/90 animate-slideInLeft overflow-hidden"
       >
         {/* 상단 헤더 & 컨텐츠 영역 */}
         <div className="flex-1 flex flex-col overflow-y-auto">
           {/* 드로어 상단 바 (앱 이름 & 닫기 버튼) */}
-          <div className="px-5 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 flex items-center justify-between border-b border-stone-200/70 shrink-0">
+          <div className="px-5 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-3 flex items-center justify-between border-b border-neutral-200/70 shrink-0">
             <div className="flex items-center space-x-2">
               <span className="text-lg">📓</span>
-              <span className="font-black text-stone-900 text-sm tracking-tight truncate max-w-[170px]">
+              <span className="font-black text-neutral-900 text-sm tracking-tight truncate max-w-[170px]">
                 {diaryName || 'My Analog Diary'}
               </span>
             </div>
@@ -176,7 +176,7 @@ export default function SideMenuDrawer({
                 triggerHaptic('light');
                 onClose();
               }}
-              className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center transition active:scale-95 cursor-pointer"
+              className="w-8 h-8 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-600 flex items-center justify-center transition active:scale-95 cursor-pointer"
               title="메뉴 닫기"
             >
               <X size={16} strokeWidth={2.4} />
@@ -186,42 +186,42 @@ export default function SideMenuDrawer({
           <div className="p-4 space-y-4">
             {/* 1. 상단: 구글 계정 연동 프로필 영역 */}
             {user ? (
-              <div className="p-3.5 bg-white rounded-2xl border border-stone-200/80 shadow-2xs flex items-center space-x-3">
+              <div className="p-3.5 bg-white rounded-2xl border border-neutral-200/80 shadow-2xs flex items-center space-x-3">
                 {user.photoURL ? (
                   <img
                     src={user.photoURL}
                     alt={user.displayName || '구글 프로필'}
-                    className="w-11 h-11 rounded-full object-cover border border-stone-200 shrink-0 select-none"
+                    className="w-11 h-11 rounded-full object-cover border border-neutral-200 shrink-0 select-none"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-11 h-11 rounded-full bg-stone-100 text-stone-700 font-bold flex items-center justify-center text-sm border border-stone-200 shrink-0 select-none">
+                  <div className="w-11 h-11 rounded-full bg-neutral-100 text-neutral-700 font-bold flex items-center justify-center text-sm border border-neutral-200 shrink-0 select-none">
                     {(user.displayName || user.email || 'G')[0].toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center space-x-1.5">
-                    <span className="text-xs font-bold text-stone-900 truncate block">
+                    <span className="text-xs font-bold text-neutral-900 truncate block">
                       {user.displayName || 'Google 사용자'}
                     </span>
                     <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold shrink-0">
                       연동됨
                     </span>
                   </div>
-                  <p className="text-[11px] text-stone-500 truncate mt-0.5">
+                  <p className="text-[11px] text-neutral-500 truncate mt-0.5">
                     {user.email}
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="p-3.5 bg-white rounded-2xl border border-stone-200/80 shadow-2xs space-y-2.5">
+              <div className="p-3.5 bg-white rounded-2xl border border-neutral-200/80 shadow-2xs space-y-2.5">
                 <div className="flex items-center space-x-2.5">
-                  <div className="w-9 h-9 rounded-full bg-stone-100 border border-stone-200 flex items-center justify-center shrink-0 text-stone-400">
+                  <div className="w-9 h-9 rounded-full bg-neutral-100 border border-neutral-200 flex items-center justify-center shrink-0 text-neutral-400">
                     <User size={18} />
                   </div>
                   <div>
-                    <div className="text-xs font-bold text-stone-900">게스트 모드</div>
-                    <div className="text-[10px] text-stone-400">기기 로컬에 저장 중</div>
+                    <div className="text-xs font-bold text-neutral-900">게스트 모드</div>
+                    <div className="text-[10px] text-neutral-400">기기 로컬에 저장 중</div>
                   </div>
                 </div>
 
@@ -232,7 +232,7 @@ export default function SideMenuDrawer({
                     onLogin();
                     onClose();
                   }}
-                  className="w-full py-2 px-3 rounded-xl bg-stone-900 hover:bg-black active:scale-98 transition flex items-center justify-center space-x-2 shadow-2xs cursor-pointer font-bold text-xs text-white"
+                  className="w-full py-2 px-3 rounded-xl bg-neutral-900 hover:bg-black active:scale-98 transition flex items-center justify-center space-x-2 shadow-2xs cursor-pointer font-bold text-xs text-white"
                 >
                   <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
                     <path
@@ -254,7 +254,7 @@ export default function SideMenuDrawer({
                   </svg>
                   <span>Google 계정 연동하기</span>
                 </button>
-                <p className="text-[10px] text-stone-400 text-center leading-tight">
+                <p className="text-[10px] text-neutral-400 text-center leading-tight">
                   로그인 시 다른 기기에서도 실시간 동기화됩니다.
                 </p>
               </div>
@@ -262,7 +262,7 @@ export default function SideMenuDrawer({
 
             {/* 1.5. 설정 분류 (다이어리명 변경) */}
             <div className="space-y-1">
-              <div className="text-[10px] font-bold text-stone-400 px-2 pb-1">설정</div>
+              <div className="text-[10px] font-bold text-neutral-400 px-2 pb-1">설정</div>
               <button
                 type="button"
                 onClick={() => {
@@ -270,26 +270,26 @@ export default function SideMenuDrawer({
                   setTempDiaryName(diaryName || '');
                   setIsRenameModalOpen(true);
                 }}
-                className="side-menu-rename-btn w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-stone-100 transition active:scale-98 text-left text-stone-700 group cursor-pointer"
+                className="side-menu-rename-btn w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 transition active:scale-98 text-left text-neutral-700 group cursor-pointer"
               >
                 <div className="flex items-center space-x-3 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-stone-100 group-hover:bg-stone-200/80 text-stone-600 flex items-center justify-center transition shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-neutral-100 group-hover:bg-neutral-200/80 text-neutral-600 flex items-center justify-center transition shrink-0">
                     <Edit3 size={16} />
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-bold">다이어리명 변경</div>
-                    <div className="text-[10px] text-stone-400 truncate max-w-[165px]">
+                    <div className="text-[10px] text-neutral-400 truncate max-w-[165px]">
                       {diaryName || 'My Analog Diary'}
                     </div>
                   </div>
                 </div>
-                <ChevronRight size={14} className="text-stone-300 group-hover:text-stone-500 shrink-0" />
+                <ChevronRight size={14} className="text-neutral-300 group-hover:text-neutral-500 shrink-0" />
               </button>
             </div>
 
             {/* 2. 핵심 요청 3가지 메뉴 (로그아웃 / 앱 버전 보기 / 앱 공유) */}
             <div className="space-y-1">
-              <div className="text-[10px] font-bold text-stone-400 px-2 pb-1">계정 및 앱 관리</div>
+              <div className="text-[10px] font-bold text-neutral-400 px-2 pb-1">계정 및 앱 관리</div>
 
               {/* 2-1. 로그아웃 버튼 (로그인 시 로그아웃, 미로그인 시 로그인) */}
               {user ? (
@@ -300,18 +300,18 @@ export default function SideMenuDrawer({
                     onClose();
                     onLogout();
                   }}
-                  className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-stone-100 transition active:scale-98 text-left text-stone-700 hover:text-red-600 group cursor-pointer"
+                  className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 transition active:scale-98 text-left text-neutral-700 hover:text-red-600 group cursor-pointer"
                 >
                   <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-lg bg-stone-100 group-hover:bg-red-50 group-hover:text-red-500 flex items-center justify-center transition shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-neutral-100 group-hover:bg-red-50 group-hover:text-red-500 flex items-center justify-center transition shrink-0">
                       <LogOut size={16} />
                     </div>
                     <div>
                       <div className="text-xs font-bold">로그아웃</div>
-                      <div className="text-[10px] text-stone-400">계정 연동 해제 및 데이터 정리</div>
+                      <div className="text-[10px] text-neutral-400">계정 연동 해제 및 데이터 정리</div>
                     </div>
                   </div>
-                  <ChevronRight size={14} className="text-stone-300 group-hover:text-stone-500 shrink-0" />
+                  <ChevronRight size={14} className="text-neutral-300 group-hover:text-neutral-500 shrink-0" />
                 </button>
               ) : (
                 <button
@@ -321,18 +321,18 @@ export default function SideMenuDrawer({
                     onClose();
                     onLogin();
                   }}
-                  className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-stone-100 transition active:scale-98 text-left text-stone-700 hover:text-blue-600 group cursor-pointer"
+                  className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 transition active:scale-98 text-left text-neutral-700 hover:text-blue-600 group cursor-pointer"
                 >
                   <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-lg bg-stone-100 group-hover:bg-blue-50 group-hover:text-blue-500 flex items-center justify-center transition shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-neutral-100 group-hover:bg-blue-50 group-hover:text-blue-500 flex items-center justify-center transition shrink-0">
                       <LogIn size={16} />
                     </div>
                     <div>
                       <div className="text-xs font-bold">Google 계정 로그인</div>
-                      <div className="text-[10px] text-stone-400">클라우드 데이터 연동</div>
+                      <div className="text-[10px] text-neutral-400">클라우드 데이터 연동</div>
                     </div>
                   </div>
-                  <ChevronRight size={14} className="text-stone-300 group-hover:text-stone-500 shrink-0" />
+                  <ChevronRight size={14} className="text-neutral-300 group-hover:text-neutral-500 shrink-0" />
                 </button>
               )}
 
@@ -343,18 +343,18 @@ export default function SideMenuDrawer({
                   triggerHaptic('light');
                   setIsVersionModalOpen(true);
                 }}
-                className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-stone-100 transition active:scale-98 text-left text-stone-700 group cursor-pointer"
+                className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 transition active:scale-98 text-left text-neutral-700 group cursor-pointer"
               >
                 <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 rounded-lg bg-stone-100 group-hover:bg-stone-200/80 text-stone-600 flex items-center justify-center transition shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-neutral-100 group-hover:bg-neutral-200/80 text-neutral-600 flex items-center justify-center transition shrink-0">
                     <Info size={16} />
                   </div>
                   <div>
                     <div className="text-xs font-bold">앱 버전 보기</div>
-                    <div className="text-[10px] text-stone-400">버전 정보 및 업데이트 내역</div>
+                    <div className="text-[10px] text-neutral-400">버전 정보 및 업데이트 내역</div>
                   </div>
                 </div>
-                <span className="text-[10px] font-bold text-stone-500 bg-stone-200/70 px-2 py-0.5 rounded-full shrink-0">
+                <span className="text-[10px] font-bold text-neutral-500 bg-neutral-200/70 px-2 py-0.5 rounded-full shrink-0">
                   v1.1.0
                 </span>
               </button>
@@ -363,18 +363,18 @@ export default function SideMenuDrawer({
               <button
                 type="button"
                 onClick={handleShareApp}
-                className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-stone-100 transition active:scale-98 text-left text-stone-700 group cursor-pointer"
+                className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 transition active:scale-98 text-left text-neutral-700 group cursor-pointer"
               >
                 <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 rounded-lg bg-stone-100 group-hover:bg-stone-200/80 text-stone-600 flex items-center justify-center transition shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-neutral-100 group-hover:bg-neutral-200/80 text-neutral-600 flex items-center justify-center transition shrink-0">
                     <Share2 size={16} />
                   </div>
                   <div>
                     <div className="text-xs font-bold">앱 공유하기</div>
-                    <div className="text-[10px] text-stone-400">다이어리 링크 전달하기</div>
+                    <div className="text-[10px] text-neutral-400">다이어리 링크 전달하기</div>
                   </div>
                 </div>
-                <ChevronRight size={14} className="text-stone-300 group-hover:text-stone-500 shrink-0" />
+                <ChevronRight size={14} className="text-neutral-300 group-hover:text-neutral-500 shrink-0" />
               </button>
 
               {/* 관리자 전용 메뉴 (오직 psrim2@gmail.com 계정에게만 노출 & SPA 모드로 404 없이 즉시 이동) */}
@@ -390,21 +390,21 @@ export default function SideMenuDrawer({
                       window.location.hash = 'admin';
                     }
                   }}
-                  className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-amber-50 text-amber-900 transition active:scale-98 group cursor-pointer mt-2 border-t border-stone-200/60 pt-3 text-left"
+                  className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 text-neutral-900 transition active:scale-98 group cursor-pointer mt-2 border-t border-neutral-200/60 pt-3 text-left"
                 >
                   <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center transition shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-neutral-200/80 text-neutral-800 flex items-center justify-center transition shrink-0">
                       <Shield size={16} />
                     </div>
                     <div>
                       <div className="text-xs font-bold flex items-center space-x-1">
                         <span>스티커 관리자 페이지</span>
-                        <ChevronRight size={12} className="text-amber-700" />
+                        <ChevronRight size={12} className="text-neutral-600" />
                       </div>
-                      <div className="text-[10px] text-amber-600/80">에셋 등록 및 삭제 관리</div>
+                      <div className="text-[10px] text-neutral-500">에셋 등록 및 삭제 관리</div>
                     </div>
                   </div>
-                  <ChevronRight size={14} className="text-amber-400 group-hover:text-amber-600 shrink-0" />
+                  <ChevronRight size={14} className="text-neutral-400 group-hover:text-neutral-600 shrink-0" />
                 </button>
               )}
             </div>
@@ -412,8 +412,8 @@ export default function SideMenuDrawer({
         </div>
 
         {/* 하단 푸터 (버전 정보 및 카피라이트) */}
-        <div className="px-5 py-3.5 border-t border-stone-200/70 bg-stone-50/70 shrink-0 text-center">
-          <div className="text-[10px] font-bold text-stone-400">
+        <div className="px-5 py-3.5 border-t border-neutral-200/70 bg-neutral-50/70 shrink-0 text-center">
+          <div className="text-[10px] font-bold text-neutral-400">
             My Analog Diary • v1.1.0
           </div>
         </div>
@@ -443,15 +443,15 @@ export default function SideMenuDrawer({
             <form
               onSubmit={handleSubmitRename}
               onClick={(e) => e.stopPropagation()}
-              className="diary-rename-modal bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-stone-200 p-6 flex flex-col"
+              className="diary-rename-modal bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-neutral-200 p-6 flex flex-col"
             >
               <h3 className="text-base sm:text-lg font-black text-black tracking-tight text-center">
                 다이어리명 변경
               </h3>
-              <p className="text-[11px] sm:text-xs text-stone-500 mt-1.5 text-center leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-neutral-500 mt-1.5 text-center leading-relaxed">
                 화면에 한 줄로 깔끔하게 표기되도록
                 <br />
-                <span className="font-semibold text-stone-700">한글 12자 · 영문 18자 이내</span>로 입력해 주세요.
+                <span className="font-semibold text-neutral-700">한글 12자 · 영문 18자 이내</span>로 입력해 주세요.
               </p>
 
               <div className="mt-4">
@@ -463,19 +463,19 @@ export default function SideMenuDrawer({
                   onBlur={() => restoreIOSChromeAfterKeyboard()}
                   maxLength={MAX_DIARY_NAME_CHARS}
                   placeholder="다이어리 이름을 입력하세요"
-                  className={`w-full px-3.5 py-2.5 rounded-xl border text-[16px] leading-snug font-bold text-stone-900 bg-stone-50 focus:bg-white focus:outline-none transition ${
+                  className={`w-full px-3.5 py-2.5 rounded-xl border text-[16px] leading-snug font-bold text-neutral-900 bg-neutral-50 focus:bg-white focus:outline-none transition ${
                     isTooLong
                       ? 'border-orange-400 focus:ring-2 focus:ring-orange-200'
-                      : 'border-stone-200 focus:border-black focus:ring-2 focus:ring-black/10'
+                      : 'border-neutral-200 focus:border-black focus:ring-2 focus:ring-black/10'
                   }`}
                 />
                 <div className="flex items-center justify-between mt-1.5 px-1">
-                  <span className={`text-[10px] font-medium ${isTooLong ? 'text-orange-600' : 'text-stone-400'}`}>
+                  <span className={`text-[10px] font-medium ${isTooLong ? 'text-orange-600' : 'text-neutral-400'}`}>
                     {isTooLong
                       ? '한 줄 표기 길이를 초과했어요. 조금 줄여주세요.'
                       : '한 줄 표기 기준: 한글 최대 12자 / 영문 최대 18자'}
                   </span>
-                  <span className={`text-[10px] font-bold shrink-0 ml-2 ${isTooLong ? 'text-orange-600' : 'text-stone-400'}`}>
+                  <span className={`text-[10px] font-bold shrink-0 ml-2 ${isTooLong ? 'text-orange-600' : 'text-neutral-400'}`}>
                     {tempDiaryName.length}/{MAX_DIARY_NAME_CHARS}
                   </span>
                 </div>
@@ -488,7 +488,7 @@ export default function SideMenuDrawer({
                     triggerHaptic('light');
                     closeRenameModal();
                   }}
-                  className="flex-1 py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs font-bold transition cursor-pointer"
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-neutral-200 bg-neutral-100 hover:bg-neutral-200 active:scale-95 text-neutral-700 text-xs font-bold transition cursor-pointer"
                 >
                   취소
                 </button>
@@ -497,8 +497,8 @@ export default function SideMenuDrawer({
                   disabled={!canSave}
                   className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition shadow-xs ${
                     canSave
-                      ? 'bg-black hover:bg-stone-800 active:scale-95 text-white cursor-pointer'
-                      : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                      ? 'bg-black hover:bg-neutral-800 active:scale-95 text-white cursor-pointer'
+                      : 'bg-neutral-200 text-neutral-400 cursor-not-allowed'
                   }`}
                 >
                   변경하기
@@ -513,38 +513,38 @@ export default function SideMenuDrawer({
       {/* 3. 앱 버전 정보 상세 모달 */}
       {isVersionModalOpen && createPortal(
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fadeIn">
-          <div className="bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-stone-200 p-6 flex flex-col items-center text-center animate-scaleUp">
-            <div className="w-12 h-12 rounded-2xl bg-stone-100 border border-stone-200 flex items-center justify-center text-2xl mb-3 shadow-2xs">
+          <div className="bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-neutral-200 p-6 flex flex-col items-center text-center animate-scaleUp">
+            <div className="w-12 h-12 rounded-2xl bg-neutral-100 border border-neutral-200 flex items-center justify-center text-2xl mb-3 shadow-2xs">
               📓
             </div>
             <h3 className="text-base sm:text-lg font-black text-black tracking-tight">
               아날로그 다이어리
             </h3>
-            <div className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-stone-100 border border-stone-200 text-stone-600 text-[11px] font-bold mt-1 mb-4">
+            <div className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-600 text-[11px] font-bold mt-1 mb-4">
               <span>Version 1.1.0</span>
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
             </div>
 
             {/* 업데이트 내역 리스트 */}
-            <div className="w-full text-left bg-stone-50 rounded-2xl p-3.5 border border-stone-200/80 space-y-2 text-xs">
-              <div className="font-bold text-stone-800 text-[11px] pb-1 border-b border-stone-200/60">
+            <div className="w-full text-left bg-neutral-50 rounded-2xl p-3.5 border border-neutral-200/80 space-y-2 text-xs">
+              <div className="font-bold text-neutral-800 text-[11px] pb-1 border-b border-neutral-200/60">
                 ✨ 최근 주요 업데이트 내역
               </div>
-              <div className="space-y-1.5 text-stone-600 text-[11px] leading-relaxed">
+              <div className="space-y-1.5 text-neutral-600 text-[11px] leading-relaxed">
                 <div className="flex items-start space-x-1.5">
-                  <span className="text-stone-400">•</span>
+                  <span className="text-neutral-400">•</span>
                   <span>사이드 메뉴 추가 (프로필, 공유, 버전 정보)</span>
                 </div>
                 <div className="flex items-start space-x-1.5">
-                  <span className="text-stone-400">•</span>
+                  <span className="text-neutral-400">•</span>
                   <span>디바이스 간 초고속 실시간 클라우드 동기화</span>
                 </div>
                 <div className="flex items-start space-x-1.5">
-                  <span className="text-stone-400">•</span>
+                  <span className="text-neutral-400">•</span>
                   <span>아이폰 Retina 고해상도 무손실 SVG 스티커 최적화</span>
                 </div>
                 <div className="flex items-start space-x-1.5">
-                  <span className="text-stone-400">•</span>
+                  <span className="text-neutral-400">•</span>
                   <span>감성 손글씨 드로잉 및 속지 커스텀 지원</span>
                 </div>
               </div>
@@ -556,7 +556,7 @@ export default function SideMenuDrawer({
                 triggerHaptic('light');
                 setIsVersionModalOpen(false);
               }}
-              className="w-full py-2.5 mt-5 rounded-xl bg-black hover:bg-stone-800 active:scale-95 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+              className="w-full py-2.5 mt-5 rounded-xl bg-black hover:bg-neutral-800 active:scale-95 text-white text-xs font-bold transition shadow-xs cursor-pointer"
             >
               확인
             </button>
@@ -567,7 +567,7 @@ export default function SideMenuDrawer({
 
       {/* 4. 플로팅 토스트 알림 (공유 링크 복사 등) */}
       {toastMessage && createPortal(
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[120] bg-stone-900/95 text-white text-xs font-medium py-2 px-4 rounded-full shadow-lg backdrop-blur-xs animate-fadeIn flex items-center space-x-2 pointer-events-none">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[120] bg-neutral-900/95 text-white text-xs font-medium py-2 px-4 rounded-full shadow-lg backdrop-blur-xs animate-fadeIn flex items-center space-x-2 pointer-events-none">
           <Check size={14} className="text-emerald-400 shrink-0" strokeWidth={2.5} />
           <span>{toastMessage}</span>
         </div>,

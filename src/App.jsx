@@ -128,10 +128,10 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="w-full h-[100dvh] flex flex-col items-center justify-center p-6 app-paper-bg text-stone-800 text-center font-sans">
-          <div className="max-w-md w-full bg-white p-6 rounded-2xl border border-stone-200 shadow-lg space-y-4">
-            <h2 className="text-xl font-bold text-stone-900">다이어리를 불러오는 중 문제가 발생했습니다</h2>
-            <p className="text-sm text-stone-600 leading-relaxed">
+        <div className="w-full h-[100dvh] flex flex-col items-center justify-center p-6 app-paper-bg text-neutral-800 text-center font-sans">
+          <div className="max-w-md w-full bg-white p-6 rounded-2xl border border-neutral-200 shadow-lg space-y-4">
+            <h2 className="text-xl font-bold text-neutral-900">다이어리를 불러오는 중 문제가 발생했습니다</h2>
+            <p className="text-sm text-neutral-600 leading-relaxed">
               최근 저장된 기록 또는 스티커 데이터 처리 중 일시적인 오류가 발생했습니다.<br />
               아래 버튼을 눌러 다시 시도하거나 임시 캐시를 정리하여 정상 복구할 수 있습니다.
             </p>
@@ -144,14 +144,14 @@ class ErrorBoundary extends React.Component {
               <button
                 type="button"
                 onClick={this.handleReset}
-                className="w-full py-2.5 px-4 bg-stone-900 hover:bg-stone-800 text-white font-medium rounded-xl text-sm transition"
+                className="w-full py-2.5 px-4 bg-neutral-900 hover:bg-neutral-800 text-white font-medium rounded-xl text-sm transition"
               >
                 다시 시도 (새로고침)
               </button>
               <button
                 type="button"
                 onClick={this.handleHardReset}
-                className="w-full py-2.5 px-4 bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium rounded-xl text-sm transition"
+                className="w-full py-2.5 px-4 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-medium rounded-xl text-sm transition"
               >
                 임시 캐시 정리 후 앱 복구
               </button>
@@ -304,6 +304,7 @@ function DiaryMainApp({ onOpenAdmin }) {
 
   // 현재 달력에서 조회 중인 월/날짜 (목록 탭 전환 시 해당 월로 스크롤 동기화)
   const [calendarViewingDate, setCalendarViewingDate] = useState(() => new Date());
+  const [calendarTodayTrigger, setCalendarTodayTrigger] = useState(0);
 
   // 1년 단위 연력(Yearly Calendar) 모달 상태 & 조회 연도
   const [isYearViewOpen, setIsYearViewOpen] = useState(false);
@@ -819,18 +820,26 @@ function DiaryMainApp({ onOpenAdmin }) {
     }
   };
 
-  // 오늘 날짜로 이동 (상단 헤더 오늘 버튼 클릭)
+  // 오늘 날짜로 이동 (상단 헤더 / 연력 모달 오늘 버튼 클릭)
+  // - 달력 탭에서는 달력의 오늘로, 목록 탭에서는 목록의 오늘로 정확히 이동
   const handleGoToToday = () => {
     const now = new Date();
+    const targetIsList = isYearViewOpen
+      ? yearViewSource === 'list'
+      : (currentView === 'list' || (currentView === 'editor' && previousView === 'list'));
+
     setCalendarViewingDate(new Date(now.getFullYear(), now.getMonth(), 1));
     setIsYearViewOpen(false);
-    if (currentView === 'editor') {
-      setCurrentView('calendar');
-    } else if (currentView === 'list' || yearViewSource === 'list') {
+
+    if (targetIsList) {
       setCurrentView('list');
       setPreviousView('list');
       setIsReturningFromEditor(false);
       setListScrollTrigger({ type: 'today', timestamp: Date.now() });
+    } else {
+      setCurrentView('calendar');
+      setPreviousView('calendar');
+      setCalendarTodayTrigger((prev) => prev + 1);
     }
   };
 
@@ -950,7 +959,7 @@ function DiaryMainApp({ onOpenAdmin }) {
   return (
     <div className={`w-full ${
       isListView ? 'h-auto min-h-[100dvh] lg:h-[100dvh] overflow-visible lg:overflow-hidden' : 'h-[100dvh] overflow-hidden'
-    } flex flex-col items-center justify-start font-sans text-stone-800 relative p-0 bg-transparent`}>
+    } flex flex-col items-center justify-start font-sans text-neutral-800 relative p-0 bg-transparent`}>
       {/* 모바일 상단 인디케이터(상태바)와 종이 질감 배경 사이 경계를 자연스럽게 녹이는 상단 페더링 그라데이션 */}
       <div
         aria-hidden="true"
@@ -977,7 +986,7 @@ function DiaryMainApp({ onOpenAdmin }) {
           isListView ? 'h-auto min-h-full lg:h-full overflow-visible lg:overflow-hidden' : 'h-full overflow-hidden'
         } flex-col app-paper-bg ${
           currentView === 'editor' ? 'hidden lg:flex' : 'flex'
-        } w-full lg:w-[40vw] lg:shrink-0 lg:border-r lg:border-stone-200/90`}>
+        } w-full lg:w-[40vw] lg:shrink-0 lg:border-r lg:border-neutral-200/90`}>
           <div className={`w-full flex-1 flex flex-col ${
             isListView ? 'h-auto min-h-full lg:h-full overflow-visible lg:overflow-hidden' : 'h-full overflow-hidden'
           }`}>
@@ -1016,6 +1025,7 @@ function DiaryMainApp({ onOpenAdmin }) {
                   selectedDate={activeEditorDiary?.date}
                   onMonthChange={setCalendarViewingDate}
                   initialDate={calendarViewingDate}
+                  todayTrigger={calendarTodayTrigger}
                   onOpenYearView={(y) => handleOpenYearView(y, 'calendar')}
                 />
               )}
@@ -1090,25 +1100,25 @@ function DiaryMainApp({ onOpenAdmin }) {
         {/* (1) 앱 최초 실행 시: 구글 계정 연동 여부 확인 팝업 */}
         {!isAuthLoading && isAccountPromptOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fadeIn">
-            <div className="bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-stone-200 p-6 flex flex-col items-center text-center">
+            <div className="bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-neutral-200 p-6 flex flex-col items-center text-center">
               <h3 className="text-base sm:text-lg font-black text-black tracking-tight">
                 계정 연동 안내
               </h3>
-              <p className="text-xs sm:text-sm text-stone-500 mt-2 leading-relaxed">
+              <p className="text-xs sm:text-sm text-neutral-500 mt-2 leading-relaxed">
                 구글 계정을 연동하면 작성한 다이어리가 클라우드에 안전하게 자동 저장되고 동기화됩니다.
               </p>
               <div className="flex items-center space-x-2.5 w-full mt-6">
                 <button
                   type="button"
                   onClick={handleSkipAccountPrompt}
-                  className="flex-1 py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs font-bold transition"
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-neutral-200 bg-neutral-100 hover:bg-neutral-200 active:scale-95 text-neutral-700 text-xs font-bold transition"
                 >
                   연동 없이 시작
                 </button>
                 <button
                   type="button"
                   onClick={handleGoogleLogin}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-black hover:bg-stone-800 active:scale-95 text-white text-xs font-bold transition shadow-xs"
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-black hover:bg-neutral-800 active:scale-95 text-white text-xs font-bold transition shadow-xs"
                 >
                   구글 계정 연동
                 </button>
@@ -1120,25 +1130,25 @@ function DiaryMainApp({ onOpenAdmin }) {
         {/* (2) 로그아웃 시: 모든 데이터 삭제 안내 팝업 */}
         {isLogoutModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fadeIn">
-            <div className="bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-stone-200 p-6 flex flex-col items-center text-center">
+            <div className="bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-neutral-200 p-6 flex flex-col items-center text-center">
               <h3 className="text-base sm:text-lg font-black text-black tracking-tight">
                 로그아웃 안내
               </h3>
-              <p className="text-xs sm:text-sm text-stone-500 mt-2 leading-relaxed">
+              <p className="text-xs sm:text-sm text-neutral-500 mt-2 leading-relaxed">
                 로그아웃하면 현재 저장된 모든 다이어리 데이터가 삭제됩니다. 정말 로그아웃 하시겠습니까?
               </p>
               <div className="flex items-center space-x-2.5 w-full mt-6">
                 <button
                   type="button"
                   onClick={() => setIsLogoutModalOpen(false)}
-                  className="flex-1 py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs font-bold transition"
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-neutral-200 bg-neutral-100 hover:bg-neutral-200 active:scale-95 text-neutral-700 text-xs font-bold transition"
                 >
                   취소
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmLogout}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-black hover:bg-stone-800 active:scale-95 text-white text-xs font-bold transition shadow-xs"
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-black hover:bg-neutral-800 active:scale-95 text-white text-xs font-bold transition shadow-xs"
                 >
                   로그아웃
                 </button>

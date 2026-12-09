@@ -162,9 +162,9 @@ canvas {
 
 /* 책상 / 아날로그 작업 공간 배경 질감 */
 .desk-background {
-  background-color: #ebe7df;
+  background-color: #e5e5e5;
   background-image: 
-    radial-gradient(ellipse at 50% 25%, rgba(255, 255, 255, 0.7) 0%, rgba(235, 231, 223, 0.3) 65%, transparent 100%),
+    radial-gradient(ellipse at 50% 25%, rgba(255, 255, 255, 0.7) 0%, rgba(229, 229, 229, 0.3) 65%, transparent 100%),
     linear-gradient(to right, rgba(0, 0, 0, 0.02) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(0, 0, 0, 0.02) 1px, transparent 1px);
   background-size: 100% 100%, 36px 36px, 36px 36px;

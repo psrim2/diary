@@ -192,7 +192,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
             let customBgStyle = undefined;
 
             if (block.bgStyle === 'light') {
-              bgClass = 'bg-white/95 text-stone-900 rounded-2xl shadow-sm px-3.5 py-1.5';
+              bgClass = 'bg-white/95 text-neutral-900 rounded-2xl shadow-sm px-3.5 py-1.5';
             } else if (block.bgStyle === 'dark') {
               bgClass = 'bg-black/90 text-white rounded-2xl shadow-sm px-3.5 py-1.5';
               textColor = '#ffffff';
@@ -2338,7 +2338,7 @@ export default function DiaryCanvas({
           >
             <ArrowLeft size={22} strokeWidth={2.5} />
           </button>
-          <span className="text-[10px] font-semibold text-stone-400 tracking-tight">
+          <span className="text-[10px] font-semibold text-neutral-400 tracking-tight">
             {diaryName || 'Diary'}
           </span>
         </div>
@@ -2352,7 +2352,7 @@ export default function DiaryCanvas({
                 triggerHaptic('light');
                 setIsDeleteModalOpen(true);
               }}
-              className="w-11 h-11 rounded-full border border-stone-300 bg-white text-stone-700 hover:text-red-500 hover:border-red-300 hover:bg-red-50 transition flex items-center justify-center shadow-2xs active:scale-95 cursor-pointer"
+              className="w-11 h-11 rounded-full border border-neutral-200/80 bg-white text-neutral-700 hover:text-red-500 hover:border-red-200 hover:bg-red-50 transition flex items-center justify-center shadow-2xs active:scale-95 cursor-pointer"
               title="일기 삭제"
             >
               <Trash2 size={19} strokeWidth={2.2} />
@@ -2360,7 +2360,7 @@ export default function DiaryCanvas({
             <button
               type="button"
               onClick={handleEnterEditMode}
-              className="w-11 h-11 rounded-full bg-stone-900 text-white transition flex items-center justify-center shadow-xs hover:bg-stone-800 active:scale-95 cursor-pointer"
+              className="w-11 h-11 rounded-full bg-neutral-900 text-white transition flex items-center justify-center shadow-xs hover:bg-neutral-800 active:scale-95 cursor-pointer"
               title="일기 편집하기"
             >
               <Pencil size={19} strokeWidth={2.4} />
@@ -2371,7 +2371,7 @@ export default function DiaryCanvas({
             <button
               type="button"
               onClick={handleCancelEdit}
-              className="h-11 px-4 rounded-full border border-stone-300 bg-white text-stone-700 hover:text-black hover:border-stone-500 active:scale-95 transition text-xs sm:text-sm font-bold flex items-center justify-center cursor-pointer shadow-2xs"
+              className="h-11 px-4 rounded-full border border-neutral-200/80 bg-white text-neutral-700 hover:text-black hover:border-neutral-300 active:scale-95 transition text-xs sm:text-sm font-bold flex items-center justify-center cursor-pointer shadow-2xs"
               title="편집 취소"
             >
               취소
@@ -2383,7 +2383,7 @@ export default function DiaryCanvas({
               className={`w-11 h-11 rounded-full bg-black text-white transition flex items-center justify-center shadow-xs ${
                 !hasContent
                   ? 'opacity-25 cursor-not-allowed pointer-events-none'
-                  : 'hover:bg-stone-800 active:scale-95 cursor-pointer'
+                  : 'hover:bg-neutral-800 active:scale-95 cursor-pointer'
               }`}
               title={hasContent ? "다이어리 저장" : "저장할 내용이 없습니다"}
             >
@@ -2539,7 +2539,7 @@ export default function DiaryCanvas({
                   triggerHaptic('light');
                   setIsDeleteModalOpen(true);
                 }}
-                className="w-10 h-10 rounded-full border border-stone-300 bg-white text-stone-700 hover:text-red-500 hover:border-red-300 hover:bg-red-50 transition flex items-center justify-center shadow-2xs active:scale-95 cursor-pointer shrink-0"
+                className="w-10 h-10 rounded-full border border-neutral-200/80 bg-white text-neutral-700 hover:text-red-500 hover:border-red-200 hover:bg-red-50 transition flex items-center justify-center shadow-2xs active:scale-95 cursor-pointer shrink-0"
                 title="일기 삭제"
               >
                 <Trash2 size={18} strokeWidth={2} />
@@ -2547,7 +2547,7 @@ export default function DiaryCanvas({
               <button
                 type="button"
                 onClick={handleEnterEditMode}
-                className="w-10 h-10 rounded-full bg-stone-900 text-white transition flex items-center justify-center shadow-xs shrink-0 hover:bg-stone-800 active:scale-95 cursor-pointer"
+                className="w-10 h-10 rounded-full bg-neutral-900 text-white transition flex items-center justify-center shadow-xs shrink-0 hover:bg-neutral-800 active:scale-95 cursor-pointer"
                 title="일기 편집하기"
               >
                 <Pencil size={18} strokeWidth={2.4} />
@@ -2558,7 +2558,7 @@ export default function DiaryCanvas({
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="h-10 px-3.5 rounded-full border border-stone-300 bg-white text-stone-700 hover:text-black hover:border-stone-500 active:scale-95 transition text-xs font-bold flex items-center justify-center cursor-pointer shadow-2xs"
+                className="h-10 px-3.5 rounded-full border border-neutral-200/80 bg-white text-neutral-700 hover:text-black hover:border-neutral-300 active:scale-95 transition text-xs font-bold flex items-center justify-center cursor-pointer shadow-2xs"
                 title="편집 취소"
               >
                 취소
@@ -2570,7 +2570,7 @@ export default function DiaryCanvas({
                 className={`w-10 h-10 rounded-full bg-black text-white transition flex items-center justify-center shadow-xs shrink-0 ${
                   !hasContent
                     ? 'opacity-25 cursor-not-allowed pointer-events-none'
-                    : 'hover:bg-stone-800 active:scale-95 cursor-pointer'
+                    : 'hover:bg-neutral-800 active:scale-95 cursor-pointer'
                 }`}
                 title={hasContent ? "다이어리 저장" : "저장할 내용이 없습니다"}
               >
@@ -2734,7 +2734,7 @@ export default function DiaryCanvas({
           let customBgStyle = undefined;
 
           if (block.bgStyle === 'light') {
-            bgClass = 'bg-white/95 text-stone-900 rounded-2xl shadow-sm px-3.5 py-1.5';
+            bgClass = 'bg-white/95 text-neutral-900 rounded-2xl shadow-sm px-3.5 py-1.5';
           } else if (block.bgStyle === 'dark') {
             bgClass = 'bg-black/90 text-white rounded-2xl shadow-sm px-3.5 py-1.5';
             textColor = '#ffffff';
@@ -2979,7 +2979,7 @@ export default function DiaryCanvas({
                       deleteSticker(sticker.id);
                     }}
                     style={{ transform: `scale(${invScale})`, transformOrigin: 'center center' }}
-                    className="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-white text-stone-900 border border-stone-300 shadow-xs flex items-center justify-center z-30 active:scale-95 hover:bg-stone-50"
+                    className="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-white text-neutral-900 border border-neutral-200 shadow-xs flex items-center justify-center z-30 active:scale-95 hover:bg-neutral-50"
                     title="스티커 삭제"
                   >
                     <X size={10} strokeWidth={2.6} />
@@ -2990,7 +2990,7 @@ export default function DiaryCanvas({
                     onPointerDown={(e) => handleTransformStart(e, 'rotate', 'sticker', sticker)}
                     onTouchStart={(e) => handleTransformStart(e, 'rotate', 'sticker', sticker)}
                     style={{ transform: `scale(${invScale})`, transformOrigin: 'center center', touchAction: 'none' }}
-                    className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-white text-stone-900 border border-stone-300 shadow-xs flex items-center justify-center cursor-grab active:cursor-grabbing z-30 touch-none hover:bg-stone-50"
+                    className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-white text-neutral-900 border border-neutral-200 shadow-xs flex items-center justify-center cursor-grab active:cursor-grabbing z-30 touch-none hover:bg-neutral-50"
                     title="드래그하여 회전"
                   >
                     <RotateCw size={10} strokeWidth={2.4} />
@@ -3001,7 +3001,7 @@ export default function DiaryCanvas({
                     onPointerDown={(e) => handleTransformStart(e, 'resize', 'sticker', sticker)}
                     onTouchStart={(e) => handleTransformStart(e, 'resize', 'sticker', sticker)}
                     style={{ transform: `scale(${invScale})`, transformOrigin: 'center center', touchAction: 'none' }}
-                    className="absolute -bottom-2 -right-2 w-5 h-5 rounded-full bg-white text-stone-900 border border-stone-300 shadow-xs flex items-center justify-center cursor-nwse-resize z-30 touch-none active:scale-110 hover:bg-stone-50"
+                    className="absolute -bottom-2 -right-2 w-5 h-5 rounded-full bg-white text-neutral-900 border border-neutral-200 shadow-xs flex items-center justify-center cursor-nwse-resize z-30 touch-none active:scale-110 hover:bg-neutral-50"
                     title="드래그하여 크기 조절"
                   >
                     <Maximize2 size={10} strokeWidth={2.4} />
@@ -3148,14 +3148,14 @@ export default function DiaryCanvas({
         
         {/* (1) 위쪽 상세 컨트롤 패널 (펜/텍스트/속지 모드일 때 표시) */}
         {(activeToolMode === 'pen' || activeToolMode === 'text' || activeToolMode === 'paper') && (
-        <div className="pointer-events-auto bg-[#f4f4f4]/95 backdrop-blur-md border border-stone-200/70 rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-md flex flex-col justify-center overflow-visible">
+        <div className="pointer-events-auto bg-[#f4f4f4]/95 backdrop-blur-md border border-neutral-200/70 rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-md flex flex-col justify-center overflow-visible">
           
           {/* 펜 모드 상세 컨트롤 */}
           {activeToolMode === 'pen' && (
             <div className="flex flex-col space-y-1.5 sm:space-y-2 animate-fadeIn">
               {/* 상단: 펜 종류 & 되돌리기 */}
               <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-1 bg-white/80 p-0.5 rounded-xl text-xs border border-stone-200/50">
+                <div className="flex items-center space-x-1 bg-white/80 p-0.5 rounded-xl text-xs border border-neutral-200/50">
                   {PEN_TOOLS.map(tool => (
                     <button
                       key={tool.id}
@@ -3164,7 +3164,7 @@ export default function DiaryCanvas({
                         if (tool.size) setPenSize(tool.size);
                       }}
                       className={`px-2.5 sm:px-3 py-1 rounded-lg font-medium text-xs sm:text-sm transition ${
-                        activePenTool === tool.id ? 'bg-black text-white shadow-xs font-bold' : 'text-stone-600 hover:text-black'
+                        activePenTool === tool.id ? 'bg-black text-white shadow-xs font-bold' : 'text-neutral-600 hover:text-black'
                       }`}
                     >
                       {tool.name}
@@ -3172,7 +3172,7 @@ export default function DiaryCanvas({
                   ))}
                 </div>
 
-                <div className="flex items-center space-x-1 text-stone-600">
+                <div className="flex items-center space-x-1 text-neutral-600">
                   <button 
                     onClick={handleUndo} 
                     disabled={historyIndex < 0}
@@ -3191,7 +3191,7 @@ export default function DiaryCanvas({
                   </button>
                   <button 
                     onClick={handleClearStrokes} 
-                    className="p-1.5 rounded-lg hover:bg-red-50 text-stone-400 hover:text-red-500 transition"
+                    className="p-1.5 rounded-lg hover:bg-red-50 text-neutral-400 hover:text-red-500 transition"
                     title="모두 지우기"
                   >
                     <Trash2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
@@ -3201,7 +3201,7 @@ export default function DiaryCanvas({
 
               {/* 하단: 스크롤바 없는 완벽한 한 줄 컬러 스와치 & 굵기 슬라이더 */}
               {activePenTool !== 'eraser' && (
-                <div className="flex items-center justify-between pt-1 border-t border-stone-200/50">
+                <div className="flex items-center justify-between pt-1 border-t border-neutral-200/50">
                   
                   {/* 컬러 스와치 영역 */}
                   <div className="flex items-center space-x-1 sm:space-x-1.5 overflow-x-auto no-scrollbar py-0.5">
@@ -3221,7 +3221,7 @@ export default function DiaryCanvas({
                         >
                           <span
                             className={`w-full h-full rounded-full block ${
-                              c.value === '#ffffff' ? 'border border-stone-300' : ''
+                              c.value === '#ffffff' ? 'border border-neutral-300' : ''
                             }`}
                             style={{ backgroundColor: c.value }}
                           />
@@ -3230,7 +3230,7 @@ export default function DiaryCanvas({
                     })}
 
                     {/* 2. 구분 얇은 선 */}
-                    <div className="w-[1px] h-3.5 bg-stone-300 shrink-0 mx-0.5" />
+                    <div className="w-[1px] h-3.5 bg-neutral-300 shrink-0 mx-0.5" />
 
                     {/* 3. 커스텀 컬러 칩 */}
                     <button
@@ -3252,7 +3252,7 @@ export default function DiaryCanvas({
                     <div className="relative flex items-center shrink-0">
                       <button
                         onClick={() => colorPickerInputRef.current && colorPickerInputRef.current.click()}
-                        className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-stone-300 shadow-2xs hover:opacity-80 active:scale-95 transition flex items-center justify-center box-border p-0.5"
+                        className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-neutral-300 shadow-2xs hover:opacity-80 active:scale-95 transition flex items-center justify-center box-border p-0.5"
                         style={{
                           background: 'conic-gradient(from 90deg, #ff0000, #ff8000, #ffff00, #00ff00, #00ffff, #0000ff, #8000ff, #ff0080, #ff0000)'
                         }}
@@ -3274,7 +3274,7 @@ export default function DiaryCanvas({
 
                   {/* 굵기 조절 */}
                   <div className="flex items-center space-x-1.5 shrink-0 pl-1">
-                    <span className="text-xs text-stone-500 font-medium">굵기</span>
+                    <span className="text-xs text-neutral-500 font-medium">굵기</span>
                     <input
                       type="range"
                       min={activePenTool === 'highlighter' ? 8 : 0.5}
@@ -3298,7 +3298,7 @@ export default function DiaryCanvas({
                 <button
                   type="button"
                   onClick={handleAddTextBlock}
-                  className="flex-1 w-full py-2 px-4 rounded-xl bg-black text-white hover:bg-stone-800 active:scale-95 transition shadow-2xs flex items-center justify-center space-x-1.5 font-medium text-xs sm:text-sm cursor-pointer"
+                  className="flex-1 w-full py-2 px-4 rounded-xl bg-black text-white hover:bg-neutral-800 active:scale-95 transition shadow-2xs flex items-center justify-center space-x-1.5 font-medium text-xs sm:text-sm cursor-pointer"
                   title="새 글상자 추가"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -3310,7 +3310,7 @@ export default function DiaryCanvas({
                   <button
                     type="button"
                     onClick={handleAddTextBlock}
-                    className="w-8 h-8 rounded-xl bg-black text-white hover:bg-stone-800 active:scale-95 transition shadow-2xs flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-xl bg-black text-white hover:bg-neutral-800 active:scale-95 transition shadow-2xs flex items-center justify-center shrink-0 cursor-pointer"
                     title="새 글상자 추가"
                   >
                     <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -3327,7 +3327,7 @@ export default function DiaryCanvas({
                         fontWeight: fontObj?.weight || (selectedFamily.includes('Paperlogy') ? 600 : 'normal')
                       });
                     }}
-                    className="bg-white rounded-xl border border-stone-200/90 px-2 py-1.5 text-xs text-stone-800 font-medium cursor-pointer shadow-2xs outline-none shrink-0"
+                    className="bg-white rounded-xl border border-neutral-200/90 px-2 py-1.5 text-xs text-neutral-800 font-medium cursor-pointer shadow-2xs outline-none shrink-0"
                   >
                     {FONTS.map(f => (
                       <option key={f.id} value={f.family}>{f.name}</option>
@@ -3338,7 +3338,7 @@ export default function DiaryCanvas({
                   <select
                     value={selectedText.fontSize || 18}
                     onChange={(e) => updateTextBlock(selectedText.id, { fontSize: Number(e.target.value) })}
-                    className="bg-white rounded-xl border border-stone-200/90 px-2 py-1.5 text-xs text-stone-800 font-medium cursor-pointer shadow-2xs outline-none shrink-0"
+                    className="bg-white rounded-xl border border-neutral-200/90 px-2 py-1.5 text-xs text-neutral-800 font-medium cursor-pointer shadow-2xs outline-none shrink-0"
                   >
                     {[12, 14, 16, 18, 20, 24, 28, 32].map(sz => (
                       <option key={sz} value={sz}>{sz}px</option>
@@ -3346,11 +3346,11 @@ export default function DiaryCanvas({
                   </select>
 
                   {/* 정렬 버튼 그룹 */}
-                  <div className="flex items-center bg-white rounded-xl border border-stone-200/90 p-0.5 shadow-2xs shrink-0">
+                  <div className="flex items-center bg-white rounded-xl border border-neutral-200/90 p-0.5 shadow-2xs shrink-0">
                     <button
                       type="button"
                       onClick={() => updateTextBlock(selectedText.id, { textAlign: 'left' })}
-                      className={`p-1.5 rounded-lg transition ${(selectedText.textAlign || 'left') === 'left' ? 'bg-black text-white' : 'text-stone-500 hover:text-black'}`}
+                      className={`p-1.5 rounded-lg transition ${(selectedText.textAlign || 'left') === 'left' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'}`}
                       title="왼쪽 정렬"
                     >
                       <AlignLeft size={14} />
@@ -3358,7 +3358,7 @@ export default function DiaryCanvas({
                     <button
                       type="button"
                       onClick={() => updateTextBlock(selectedText.id, { textAlign: 'center' })}
-                      className={`p-1.5 rounded-lg transition ${selectedText.textAlign === 'center' ? 'bg-black text-white' : 'text-stone-500 hover:text-black'}`}
+                      className={`p-1.5 rounded-lg transition ${selectedText.textAlign === 'center' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'}`}
                       title="가운데 정렬"
                     >
                       <AlignCenter size={14} />
@@ -3366,7 +3366,7 @@ export default function DiaryCanvas({
                     <button
                       type="button"
                       onClick={() => updateTextBlock(selectedText.id, { textAlign: 'right' })}
-                      className={`p-1.5 rounded-lg transition ${selectedText.textAlign === 'right' ? 'bg-black text-white' : 'text-stone-500 hover:text-black'}`}
+                      className={`p-1.5 rounded-lg transition ${selectedText.textAlign === 'right' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'}`}
                       title="오른쪽 정렬"
                     >
                       <AlignRight size={14} />
@@ -3377,7 +3377,7 @@ export default function DiaryCanvas({
                   <button
                     type="button"
                     onClick={() => deleteTextBlock(selectedText.id)}
-                    className="p-1.5 text-stone-500 hover:text-red-500 rounded-lg hover:bg-stone-100 transition shrink-0"
+                    className="p-1.5 text-neutral-500 hover:text-red-500 rounded-lg hover:bg-neutral-100 transition shrink-0"
                     title="글상자 삭제"
                   >
                     <Trash2 size={16} />
@@ -3398,7 +3398,7 @@ export default function DiaryCanvas({
                     className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs sm:text-sm font-medium transition ${
                       paperStyle === style.id
                         ? 'bg-black text-white shadow-2xs'
-                        : 'bg-white/80 text-stone-700 hover:bg-white border border-stone-200/50'
+                        : 'bg-white/80 text-neutral-700 hover:bg-white border border-neutral-200/50'
                     }`}
                   >
                     {style.name}
@@ -3412,7 +3412,7 @@ export default function DiaryCanvas({
 
         {/* (2) 아래쪽 아이콘 독 툴박스 (키보드가 활성화되었을 때는 키보드 위 공간 확보를 위해 숨김) */}
         {keyboardOffset <= 0 && (
-          <div className="pointer-events-auto bg-[#f4f4f4]/95 backdrop-blur-md border border-stone-200/80 rounded-2xl sm:rounded-3xl px-6 py-2.5 sm:py-3 shadow-md flex items-center justify-between animate-fadeIn">
+          <div className="pointer-events-auto bg-[#f4f4f4]/95 backdrop-blur-md border border-neutral-200/80 rounded-2xl sm:rounded-3xl px-6 py-2.5 sm:py-3 shadow-md flex items-center justify-between animate-fadeIn">
             
             {/* 1. 타이핑 아이콘 (Type) */}
             <button
@@ -3433,7 +3433,7 @@ export default function DiaryCanvas({
               className={`p-1.5 rounded-full transition-all ${
                 activeToolMode === 'text'
                   ? 'text-black scale-110 font-bold'
-                  : 'text-stone-400 hover:text-stone-700'
+                  : 'text-neutral-400 hover:text-neutral-700'
               }`}
               title="새 글상자 작성"
             >
@@ -3450,7 +3450,7 @@ export default function DiaryCanvas({
               className={`p-1.5 rounded-full transition-all ${
                 activeToolMode === 'pen'
                   ? 'text-black scale-110'
-                  : 'text-stone-400 hover:text-stone-700'
+                  : 'text-neutral-400 hover:text-neutral-700'
               }`}
               title="손글씨/펜"
             >
@@ -3467,7 +3467,7 @@ export default function DiaryCanvas({
               className={`p-1.5 rounded-full transition-all ${
                 activeToolMode === 'sticker' || isStickerPaletteOpen
                   ? 'text-black scale-110'
-                  : 'text-stone-400 hover:text-stone-700'
+                  : 'text-neutral-400 hover:text-neutral-700'
               }`}
               title="스티커 꾸미기"
             >
@@ -3484,7 +3484,7 @@ export default function DiaryCanvas({
               className={`p-1.5 rounded-full transition-all ${
                 activeToolMode === 'paper'
                   ? 'text-black scale-110'
-                  : 'text-stone-400 hover:text-stone-700'
+                  : 'text-neutral-400 hover:text-neutral-700'
               }`}
               title="속지 설정"
             >
@@ -3494,7 +3494,7 @@ export default function DiaryCanvas({
             {/* 5. 일기 삭제 휴지통 아이콘 (Trash2) */}
             <button
               onClick={() => setIsDeleteModalOpen(true)}
-              className="p-1.5 rounded-full transition-all text-stone-400 hover:text-red-500 active:scale-95"
+              className="p-1.5 rounded-full transition-all text-neutral-400 hover:text-red-500 active:scale-95"
               title="일기 삭제"
             >
               <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={2} />
@@ -3520,21 +3520,21 @@ export default function DiaryCanvas({
       {/* 일기 삭제 확인 팝업 모달 */}
       {isDeleteModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fadeIn">
-          <div className="bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-stone-200 p-6 flex flex-col items-center text-center">
+          <div className="bg-white w-full max-w-xs sm:max-w-sm rounded-3xl shadow-2xl border border-neutral-200 p-6 flex flex-col items-center text-center">
             <div className="w-12 h-12 rounded-full bg-red-50 text-red-500 flex items-center justify-center mb-3">
               <Trash2 size={24} strokeWidth={2.2} />
             </div>
             <h3 className="text-base sm:text-lg font-black text-black tracking-tight">
               삭제하시겠습니까?
             </h3>
-            <p className="text-xs sm:text-sm text-stone-500 mt-2 leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-500 mt-2 leading-relaxed">
               선택한 일기가 영구적으로 삭제되며 복구할 수 없습니다.
             </p>
             <div className="flex items-center space-x-2.5 w-full mt-6">
               <button
                 type="button"
                 onClick={() => setIsDeleteModalOpen(false)}
-                className="flex-1 py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs font-bold transition cursor-pointer"
+                className="flex-1 py-2.5 px-3 rounded-xl border border-neutral-200 bg-neutral-100 hover:bg-neutral-200 active:scale-95 text-neutral-700 text-xs font-bold transition cursor-pointer"
               >
                 취소
               </button>

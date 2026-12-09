@@ -475,9 +475,9 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
         isDeleting ? 'max-h-0 opacity-0 py-0 overflow-hidden' : ''
       }`}
     >
-      {/* 날짜-날짜 사이 중간 구분 스트로크 (월 표시 바로 아래 첫 번째 일기에는 미표시, 투명도 0.7) */}
+      {/* 날짜-날짜 사이 중간 구분 스트로크 (월 표시 바로 아래 첫 번째 일기에는 미표시, 좌우 margin 1.5rem, 투명도 0.7) */}
       {showTopDivider && (
-        <div className="diary-list-item-divider mx-2 h-[1px] bg-[#222]/70" />
+        <div className="diary-list-item-divider mx-6 h-[1px] bg-[#222]/70" />
       )}
 
       <div className="relative overflow-x-hidden">
@@ -603,7 +603,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                 let customBgStyle = undefined;
 
                 if (block.bgStyle === 'light') {
-                  bgClass = 'bg-white/95 text-stone-900 rounded-2xl shadow-sm px-3.5 py-1.5';
+                  bgClass = 'bg-white/95 text-neutral-900 rounded-2xl shadow-sm px-3.5 py-1.5';
                 } else if (block.bgStyle === 'dark') {
                   bgClass = 'bg-black/90 text-white rounded-2xl shadow-sm px-3.5 py-1.5';
                   textColor = '#ffffff';
@@ -668,7 +668,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                       fontFamily: "'Gaegu', cursive",
                       zIndex: 1,
                     }}
-                    className="text-stone-700 text-lg leading-relaxed relative w-[90%] whitespace-pre-wrap break-words"
+                    className="text-neutral-700 text-lg leading-relaxed relative w-[90%] whitespace-pre-wrap break-words"
                   >
                     {diary.summary}
                   </div>
@@ -837,7 +837,7 @@ function ThumbnailItem({ diary, onSelect, isSelected }) {
             </span>
           )}
         </div>
-        <span className="thumbnail-day-name text-[10px] sm:text-[11px] font-bold text-stone-400 mt-0.5 tracking-wider">
+        <span className="thumbnail-day-name text-[10px] sm:text-[11px] font-bold text-neutral-400 mt-0.5 tracking-wider">
           {dayEn}
         </span>
         {/* 휴일명 고정 슬롯 (휴일 없어도 동일 높이 유지하여 카드 높이 일치) */}
@@ -1232,19 +1232,19 @@ export default function ListView({
       {/* 1. 상단 둥근 알약형 검색창 */}
       <div className="diary-list-search-bar py-2.5 shrink-0">
         <div className="diary-list-search-inner relative">
-          <Search className="diary-list-search-icon absolute left-4 top-1/2 transform -translate-y-1/2 text-stone-400" size={17} />
+          <Search className="diary-list-search-icon absolute left-4 top-1/2 transform -translate-y-1/2 text-neutral-400" size={17} />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="기억하고 싶은 순간, 단어, 날짜 검색..."
-            className="diary-list-search-input w-full pl-11 pr-11 py-2.5 bg-white border border-stone-200/90 rounded-full text-xs sm:text-sm text-stone-800 placeholder-stone-400/80 focus:outline-hidden focus:ring-1 focus:ring-black shadow-2xs transition"
+            className="diary-list-search-input w-full pl-11 pr-11 py-2.5 bg-white border-0 rounded-full text-xs sm:text-sm text-neutral-800 placeholder-neutral-400/80 focus:outline-hidden focus:ring-1 focus:ring-black/20 shadow-2xs transition"
           />
           {searchTerm && (
             <button
               type="button"
               onClick={() => setSearchTerm('')}
-              className="diary-list-search-clear-btn absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-stone-200/80 text-stone-600 hover:bg-stone-300 active:scale-95 transition flex items-center justify-center cursor-pointer"
+              className="diary-list-search-clear-btn absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-neutral-200/80 text-neutral-600 hover:bg-neutral-300 active:scale-95 transition flex items-center justify-center cursor-pointer"
               title="검색어 지우기"
             >
               <X size={13} strokeWidth={2.5} />
@@ -1257,16 +1257,16 @@ export default function ListView({
       {filteredDiaries.length === 0 ? (
         searchTerm.trim() ? (
           <div className="diary-list-empty-state empty-search-result flex flex-col items-center justify-center py-20 text-center my-auto select-none">
-            <p className="text-sm font-semibold text-stone-700">검색 결과가 없어요</p>
-            <p className="text-xs text-stone-400 mt-1.5">다른 검색어로 다시 시도해보세요.</p>
+            <p className="text-sm font-semibold text-neutral-700">검색 결과가 없어요</p>
+            <p className="text-xs text-neutral-400 mt-1.5">다른 검색어로 다시 시도해보세요.</p>
           </div>
         ) : (
           <div className="diary-list-empty-state empty-no-diaries flex flex-col items-center justify-center py-20 text-center my-auto select-none">
-            <p className="text-sm font-semibold text-stone-700">기록된 일기가 없어요</p>
-            <p className="text-xs text-stone-400 mt-1.5">오늘 있었던 작은 순간을 기록해보세요.</p>
+            <p className="text-sm font-semibold text-neutral-700">기록된 일기가 없어요</p>
+            <p className="text-xs text-neutral-400 mt-1.5">오늘 있었던 작은 순간을 기록해보세요.</p>
             <button
               onClick={onNewDiary}
-              className="mt-5 px-4 py-2 bg-black text-white rounded-xl text-xs font-medium hover:bg-stone-800 active:scale-95 transition cursor-pointer"
+              className="mt-5 px-4 py-2 bg-black text-white rounded-xl text-xs font-medium hover:bg-neutral-800 active:scale-95 transition cursor-pointer"
             >
               첫 일기 작성하기
             </button>
@@ -1348,7 +1348,7 @@ export default function ListView({
             );
           })}
 
-          <div className="diary-list-footer-hint text-center text-[11px] text-stone-400 font-medium pt-2 select-none">
+          <div className="diary-list-footer-hint text-center text-[11px] text-neutral-400 font-medium pt-2 select-none">
             {isThumbnailView ? '썸네일을 누르면 일기 상세로 이동해요' : '← 카드를 좌측으로 슬라이딩하면 삭제할 수 있어요'}
           </div>
         </div>
@@ -1361,7 +1361,7 @@ export default function ListView({
           triggerHaptic('light');
           scrollToPos(0, 'smooth');
         }}
-        className={`floating-scroll-to-top-btn fixed right-[30px] bottom-24 z-40 w-11 h-11 rounded-full bg-white/95 text-stone-800 border border-stone-200/90 shadow-md flex items-center justify-center hover:bg-stone-50 active:scale-95 transition-all duration-300 cursor-pointer select-none ${
+        className={`floating-scroll-to-top-btn fixed right-[30px] bottom-24 z-40 w-11 h-11 rounded-full bg-white/95 text-neutral-800 border border-black/10 shadow-md flex items-center justify-center hover:bg-neutral-50 active:scale-95 transition-all duration-300 cursor-pointer select-none ${
           showScrollTopBtn ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-3 pointer-events-none'
         }`}
         title="맨 위로 스크롤"
@@ -1384,7 +1384,7 @@ export default function ListView({
             onNewDiary(todayStr);
           }
         }}
-        className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-stone-800 active:scale-95 transition-all cursor-pointer select-none"
+        className="floating-new-diary-btn fixed right-6 bottom-8 z-40 w-14 h-14 rounded-full bg-black text-white shadow-2xl flex items-center justify-center hover:bg-neutral-800 active:scale-95 transition-all cursor-pointer select-none"
         title="새 일기 작성 (날짜 선택)"
       >
         <Plus size={28} strokeWidth={2.6} />
