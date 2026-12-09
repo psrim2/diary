@@ -102,8 +102,9 @@
 .thumbnail-date-number {
   /* 일(day) 숫자 */
 }
-.thumbnail-today-dot {
-  /* 오늘 표시 우측 상단 블랙 점 */
+.thumbnail-today-badge {
+  /* 오늘 표시 날짜 원형 배지 (달력 오늘 배지와 동일) */
+  background-color: var(--color-today-badge);
 }
 .thumbnail-day-name {
   /* 요일 영문명 (SUN, MON...) */

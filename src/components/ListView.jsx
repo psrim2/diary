@@ -817,40 +817,43 @@ function ThumbnailItem({ diary, onSelect, isSelected }) {
           : 'item-sticker-type-dot'
       } ${isToday ? 'item-is-today' : ''} ${
         isHolidayOrWeekend ? (holiday ? 'item-is-holiday' : 'item-is-weekend') : 'item-is-weekday'
-      } bg-white border border-stone-200/90 hover:border-stone-400 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-between cursor-pointer active:scale-95 transition-all shadow-2xs hover:shadow-xs aspect-square w-full select-none`}
+      } bg-[rgba(255,255,255,0.5)] border border-[rgba(0,0,0,0.04)] hover:border-black/10 rounded-2xl pt-2.5 px-2.5 pb-4 sm:pt-3 sm:px-3 sm:pb-5 flex flex-col items-center justify-between cursor-pointer active:scale-95 transition-all w-full select-none`}
       title={`${diary.date} 일기 보기`}
     >
-      {/* 상단: 날짜 (숫자 + 요일 + 휴일명 슬롯 고정 높이) */}
-      <div className="thumbnail-date-container flex flex-col items-center leading-none mt-0.5 shrink-0">
-        <div className="thumbnail-date-wrapper relative inline-flex items-center">
-          <span
-            className={`thumbnail-date-number text-base sm:text-lg font-black tracking-tight ${
-              isHolidayOrWeekend ? 'text-[#ff6b00]' : 'text-black'
-            }`}
-          >
-            {dayNum}
-          </span>
-          {isToday && (
-            <span className="thumbnail-today-dot absolute -top-0.5 -right-1.5 w-1.5 h-1.5 rounded-full bg-black block select-none pointer-events-none" />
+      {/* 상단: 날짜 (오늘인 경우 달력과 동일하게 블랙 원형 배지 표기 + 요일 + 휴일명 슬롯 고정 높이) */}
+      <div className="thumbnail-date-container flex flex-col items-center leading-none shrink-0">
+        <div className="thumbnail-date-wrapper relative h-6 sm:h-7 inline-flex items-center justify-center">
+          {isToday ? (
+            <span className="thumbnail-today-badge w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#1e1e1e] text-white inline-flex items-center justify-center font-bold text-xs sm:text-[13px] leading-none shadow-2xs">
+              {dayNum}
+            </span>
+          ) : (
+            <span
+              className={`thumbnail-date-number text-base sm:text-lg font-black tracking-tight leading-none ${
+                isHolidayOrWeekend ? 'text-[#ff6b00]' : 'text-black'
+              }`}
+            >
+              {dayNum}
+            </span>
           )}
         </div>
         <span className="thumbnail-day-name text-[10px] sm:text-[11px] font-bold text-stone-400 mt-0.5 tracking-wider">
           {dayEn}
         </span>
         {/* 휴일명 고정 슬롯 (휴일 없어도 동일 높이 유지하여 카드 높이 일치) */}
-        <div className="thumbnail-holiday-slot h-3 sm:h-3.5 flex items-center justify-center mt-0.5 overflow-hidden">
+        <div className="thumbnail-holiday-slot h-2.5 sm:h-3 flex items-center justify-center mt-0.5 overflow-hidden">
           {holiday ? (
             <span className="thumbnail-holiday-name text-[8px] sm:text-[9px] font-semibold text-[#ff6b00] truncate max-w-full px-0.5 leading-none">
               {holiday.name}
             </span>
           ) : (
-            <div className="thumbnail-holiday-empty h-3 sm:h-3.5" />
+            <div className="thumbnail-holiday-empty h-2.5 sm:h-3" />
           )}
         </div>
       </div>
 
       {/* 하단: 날짜 옆 스티커 / 없는 경우 달력과 동일하게 점(dot) 표시 (고정 높이 슬롯: width 90%, 최대 50px) */}
-      <div className={`thumbnail-sticker-slot ${hasSticker ? (isStickerImage ? 'slot-has-image' : 'slot-has-emoji') : 'slot-has-dot'} w-full flex-1 min-h-0 flex items-center justify-center my-0.5 overflow-visible`}>
+      <div className={`thumbnail-sticker-slot ${hasSticker ? (isStickerImage ? 'slot-has-image' : 'slot-has-emoji') : 'slot-has-dot'} w-full min-h-[52px] flex items-center justify-center mt-0.5 overflow-visible shrink-0`}>
         {hasSticker ? (
           isStickerImage ? (
             <img
@@ -1313,7 +1316,7 @@ export default function ListView({
 
                 {/* 해당 월의 일기 목록 (썸네일 격자 보기 or 일반 카드 리스트) */}
                 {isThumbnailView ? (
-                  <div className="diary-thumbnail-grid grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 sm:gap-3.5 pt-3">
+                  <div className="diary-thumbnail-grid grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 sm:gap-3.5 px-2 pt-3.5">
                     {group.items.map((diary) => (
                       <ThumbnailItem
                         key={diary.id}
