@@ -475,9 +475,9 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
         isDeleting ? 'max-h-0 opacity-0 py-0 overflow-hidden' : ''
       }`}
     >
-      {/* 날짜-날짜 사이 중간 구분 스트로크 (월 표시 바로 아래 첫 번째 일기에는 미표시) */}
+      {/* 날짜-날짜 사이 중간 구분 스트로크 (월 표시 바로 아래 첫 번째 일기에는 미표시, 투명도 0.7) */}
       {showTopDivider && (
-        <div className="diary-list-item-divider mx-2 h-[1px] bg-[#222]" />
+        <div className="diary-list-item-divider mx-2 h-[1px] bg-[#222]/70" />
       )}
 
       <div className="relative overflow-x-hidden">
@@ -1282,9 +1282,9 @@ export default function ListView({
                 id={`month-group-${key}`}
                 className={`diary-list-month-group ${isFirstMonth ? 'is-first-month' : 'is-subsequent-month'} relative`}
               >
-                {/* 이후 월(두 번째 월부터) 상단 #222 구분 라인 (좌우 마진 동일) */}
+                {/* 이후 월(두 번째 월부터) 상단 #222 2px 구분 라인 (좌우 마진 동일) */}
                 {!isFirstMonth && (
-                  <div className="diary-list-month-top-line mx-2 h-[1px] bg-[#222]" />
+                  <div className="diary-list-month-top-line mx-2 h-[2px] bg-[#222]" />
                 )}
 
                 {/* 8. 목록 월, 년도 영문 표기 sticky: z-30 및 불투명 종이 배경(app-paper-bg)으로 카드 스크롤 시 최상위 고정 유지 */}
@@ -1310,8 +1310,8 @@ export default function ListView({
                     </button>
                   </div>
 
-                  {/* 월 하단 #222 밑줄 (좌우 마진값 컨텐츠와 동일) */}
-                  <div className="diary-list-month-bottom-line w-full h-[1px] bg-[#222] mt-2.5" />
+                  {/* 월 하단 #222 2px 밑줄 (좌우 마진값 컨텐츠와 동일) */}
+                  <div className="diary-list-month-bottom-line w-full h-[2px] bg-[#222] mt-2.5" />
                 </div>
 
                 {/* 해당 월의 일기 목록 (썸네일 격자 보기 or 일반 카드 리스트) */}
