@@ -397,6 +397,11 @@
 .text-box-move-handle {}
 .text-box-resize-handle {}
 
+/* 글쓰기 하단 툴바 컨테이너 / 메뉴하위 툴바 / 메뉴툴바 */
+.editor-bottom-toolbar-container {}
+.editor-sub-toolbar {}
+.editor-menu-toolbar {}
+
 
 /* ==============================================================================
  * 6. 관리자 페이지 에셋 (.admin-asset-item)
