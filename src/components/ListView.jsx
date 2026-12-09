@@ -1280,13 +1280,10 @@ export default function ListView({
               <div
                 key={key}
                 id={`month-group-${key}`}
-                className={`diary-list-month-group ${isFirstMonth ? 'is-first-month' : 'is-subsequent-month'} relative`}
+                className={`diary-list-month-group ${
+                  isFirstMonth ? 'is-first-month' : 'is-subsequent-month pt-8 sm:pt-10'
+                } relative`}
               >
-                {/* 이후 월(두 번째 월부터) 상단 #222 2px 구분 라인 (좌우 마진 동일) */}
-                {!isFirstMonth && (
-                  <div className="diary-list-month-top-line mx-2 h-[2px] bg-[#222]" />
-                )}
-
                 {/* 8. 목록 월, 년도 영문 표기 sticky: z-30 및 불투명 종이 배경(app-paper-bg)으로 카드 스크롤 시 최상위 고정 유지 */}
                 <div className="diary-list-month-header sticky top-0 z-30 app-paper-bg pt-3.5 pb-0 -mx-4 px-6">
                   <div className="diary-list-month-header-inner flex items-end justify-between">
