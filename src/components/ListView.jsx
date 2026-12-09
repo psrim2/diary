@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Search, Trash2, X, Plus, ArrowUp } from 'lucide-react';
 import { PAPER_STYLES } from '../constants';
 import { normalizeDiaryLayers, buildStrokeBands, StrokeBandCanvas, CANONICAL_WIDTH, CANONICAL_HEIGHT, resolveStickerImage, isEmojiSticker, upgradePresetSvgUrl } from '../utils/canvasLayers';
@@ -74,19 +74,26 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
     [normalizedLayers]
   );
 
+  const innerPaperRef = useRef(null);
+  // 실제 DOM에 렌더링된 텍스트 블록들의 정확한 상단/하단 좌표 (추정 오차로 인한 하단 여백 원천 제거)
+  const [measuredTextBounds, setMeasuredTextBounds] = useState(null);
+
   // 작성된 컨텐츠(손글씨, 텍스트, 스티커)의 실제 상단(minY)~하단(maxY) 범위 및 내용 유무 계산
   // - 위/아래 불필요한 빈 종이 여백을 모두 잘라내어 짧은 내용일수록 타이트하게 표시
   const { canonicalContentHeight, visibleCanonicalHeight, contentOffsetY, hasBodyContent } = React.useMemo(() => {
-    let minY = Infinity;
-    let maxY = 0;
-    let hasContent = false;
+    let nonTextMinY = Infinity;
+    let nonTextMaxY = 0;
+    let estTextMinY = Infinity;
+    let estTextMaxY = 0;
+    let hasTextContent = false;
+    let hasNonTextContent = false;
 
-    // 1) 텍스트 블록 상단/하단 계산 (실제 렌더링 위치/패딩/한글 폭 반영)
+    // 1) 텍스트 블록 초기 추정 상단/하단 계산 (실제 DOM 측정 전 첫 페인트용)
     (normalizedLayers.textBlocks || []).forEach((block) => {
       if (block.text && block.text.trim()) {
-        hasContent = true;
+        hasTextContent = true;
         const fontSz = typeof block.fontSize === 'number' ? block.fontSize : 18;
-        const blockW = Math.max(40, (typeof block.width === 'number' ? block.width : CANONICAL_WIDTH) - 12);
+        const blockW = Math.max(40, (typeof block.width === 'number' ? block.width : CANONICAL_WIDTH) - 14);
         const blockTop = typeof block.y === 'number' ? block.y : 40;
         const paragraphs = (block.text || '').split('\n');
         let totalLines = 0;
@@ -99,8 +106,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           let lines = 1;
           for (const ch of p) {
             const charW = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF\u3000-\u9FFF]/.test(ch)
-              ? fontSz * 0.96
-              : fontSz * 0.56;
+              ? fontSz * 0.9
+              : fontSz * 0.52;
             if (lineWidth + charW > blockW && lineWidth > 0) {
               lines += 1;
               lineWidth = charW;
@@ -114,8 +121,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
         const approxHeight = (Math.max(fontSz * 1.5, totalLines * fontSz * 1.5) + 12 + extraBgPad) * (block.scale || 1);
         const visualTop = blockTop + 4;
         const bottom = blockTop + approxHeight;
-        if (visualTop < minY) minY = visualTop;
-        if (bottom > maxY) maxY = bottom;
+        if (visualTop < estTextMinY) estTextMinY = visualTop;
+        if (bottom > estTextMaxY) estTextMaxY = bottom;
       }
     });
 
@@ -126,7 +133,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
       const isEmoji = isEmojiSticker(sticker);
       if (!resolvedImg && !isTape && !isEmoji) return;
 
-      hasContent = true;
+      hasNonTextContent = true;
       const isPhoto = sticker.isPhoto || sticker.type === 'photo';
       const defaultH = isPhoto ? 140 : isTape ? 24 : 56;
       const baseH = isPhoto
@@ -138,8 +145,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
       // transform-origin: center center 확대이므로 실제 시각적 상단/하단 좌표 계산
       const visualTop = (sticker.y || 0) + (baseH - baseH * scale) / 2;
       const bottom = (sticker.y || 0) + (baseH + baseH * scale) / 2;
-      if (visualTop < minY) minY = visualTop;
-      if (bottom > maxY) maxY = bottom;
+      if (visualTop < nonTextMinY) nonTextMinY = visualTop;
+      if (bottom > nonTextMaxY) nonTextMaxY = bottom;
     });
 
     // 3) 지우개 획 영역 감지 (지워진 선 아래쪽의 유령 좌표 제외용)
@@ -204,13 +211,14 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
       };
     }).filter((s) => s.unErasedPoints > 0 && isFinite(s.minY) && isFinite(s.strokeMaxY));
 
-    // 유의미한 본문 컨텐츠(텍스트, 스티커, 실질적 필기 획)의 최대 바닥선 및 최상단 계산
-    let coreMaxY = maxY;
+    // 유의미한 본문 컨텐츠(스티커, 실질적 필기 획)의 최대 바닥선 및 최상단 계산
+    let coreMaxY = Math.max(nonTextMaxY, estTextMaxY);
     analyzedStrokes.forEach((s) => {
       if (s.isSubstantial) {
-        hasContent = true;
-        if (s.minY < minY) minY = s.minY;
+        hasNonTextContent = true;
+        if (s.minY < nonTextMinY) nonTextMinY = s.minY;
         if (s.strokeMaxY > coreMaxY) coreMaxY = s.strokeMaxY;
+        if (s.strokeMaxY > nonTextMaxY) nonTextMaxY = s.strokeMaxY;
       }
     });
 
@@ -222,48 +230,107 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
           return;
         }
         if (s.strokeMaxY <= coreMaxY + 45 || s.isSubstantial) {
-          hasContent = true;
-          if (s.minY < minY) minY = s.minY;
-          if (s.strokeMaxY > maxY) maxY = s.strokeMaxY;
+          hasNonTextContent = true;
+          if (s.minY < nonTextMinY) nonTextMinY = s.minY;
+          if (s.strokeMaxY > nonTextMaxY) nonTextMaxY = s.strokeMaxY;
         }
       } else {
-        hasContent = true;
-        if (s.minY < minY) minY = s.minY;
-        if (s.strokeMaxY > maxY) maxY = s.strokeMaxY;
+        hasNonTextContent = true;
+        if (s.minY < nonTextMinY) nonTextMinY = s.minY;
+        if (s.strokeMaxY > nonTextMaxY) nonTextMaxY = s.strokeMaxY;
       }
     });
-
-    if (coreMaxY > maxY) maxY = coreMaxY;
 
     // 레거시 summary만 존재하는 경우도 본문 내용으로 인식
     const hasLegacySummary =
       (!normalizedLayers.textBlocks || normalizedLayers.textBlocks.length === 0) &&
       Boolean(diary?.summary && String(diary.summary).trim() && diary.summary !== '기록된 일기');
     if (hasLegacySummary) {
-      hasContent = true;
+      hasTextContent = true;
       const summaryLines = Math.max(1, String(diary.summary).split('\n').length);
       const summaryBottom = 40 + summaryLines * 28;
-      if (40 < minY) minY = 40;
-      if (maxY < summaryBottom) maxY = summaryBottom;
+      if (40 < estTextMinY) estTextMinY = 40;
+      if (estTextMaxY < summaryBottom) estTextMaxY = summaryBottom;
     }
+
+    const hasContent = hasTextContent || hasNonTextContent;
+    // 실제 DOM 측정 결과가 있으면 추정치 대신 정확한 실측값을 사용하여 하단 빈 여백 완벽 제거
+    const finalTextMinY = hasTextContent && measuredTextBounds ? measuredTextBounds.minY : estTextMinY;
+    const finalTextMaxY = hasTextContent && measuredTextBounds ? measuredTextBounds.maxY : estTextMaxY;
+
+    const minY = Math.min(nonTextMinY, finalTextMinY);
+    const maxY = Math.max(nonTextMaxY, finalTextMaxY);
 
     if (!hasContent || maxY <= 0) {
       // 작성된 본문 내용이 없는 경우: 하단 본문 칸을 렌더링하지 않도록 hasBodyContent: false 반환
       return { canonicalContentHeight: 0, visibleCanonicalHeight: 0, contentOffsetY: 0, hasBodyContent: false };
     }
 
-    // 위쪽 불필요한 빈 여백(최상단 컨텐츠 위 공간)을 트리밍하여 짧은 내용일수록 위·아래 모두 타이트하게 마감
+    // 위쪽 불필요한 빈 여백(최상단 컨텐츠 위 공간)을 트리밍하고 하단도 실제 마지막 줄에 딱 맞게 마감
     const safeMinY = isFinite(minY) ? Math.max(0, minY) : 0;
-    const offsetY = Math.max(0, Math.floor(safeMinY - 4));
-    const visibleH = Math.max(36, Math.ceil((maxY - offsetY) + 4));
-    const fullH = Math.max(visibleH + offsetY, Math.ceil(maxY + 8));
+    const offsetY = Math.max(0, Math.floor(safeMinY - 2));
+    const visibleH = Math.max(32, Math.ceil((maxY - offsetY) + 3));
+    const fullH = Math.max(visibleH + offsetY, Math.ceil(maxY + 6));
     return {
       canonicalContentHeight: fullH,
       visibleCanonicalHeight: visibleH,
       contentOffsetY: offsetY,
       hasBodyContent: true,
     };
-  }, [normalizedLayers, diary?.date, diary?.summary]);
+  }, [normalizedLayers, diary?.date, diary?.summary, measuredTextBounds]);
+
+  // 실제 DOM에 렌더링된 텍스트 블록들의 정확한 높이 측정 (웹폰트 로딩 완료 시점 포함)
+  useLayoutEffect(() => {
+    if (!hasBodyContent) {
+      setMeasuredTextBounds(null);
+      return;
+    }
+    const measureTextBlocks = () => {
+      const paperEl = innerPaperRef.current;
+      if (!paperEl) return;
+      const nodes = paperEl.querySelectorAll('[data-card-text-block="true"]');
+      if (!nodes || nodes.length === 0) {
+        setMeasuredTextBounds(null);
+        return;
+      }
+      let minTop = Infinity;
+      let maxBottom = 0;
+      nodes.forEach((node) => {
+        const h = node.offsetHeight;
+        if (h <= 0) return;
+        const top = node.offsetTop;
+        const scale = Number(node.getAttribute('data-scale') || '1') || 1;
+        const visualTop = top + (h - h * scale) / 2;
+        const visualBottom = top + (h + h * scale) / 2;
+        // 외부 p-1.5(6px) 패딩을 감안해 실제 글자 상단/하단에 밀착
+        if (visualTop + 4 < minTop) minTop = visualTop + 4;
+        if (visualBottom - 2 > maxBottom) maxBottom = visualBottom - 2;
+      });
+      if (isFinite(minTop) && maxBottom > 0) {
+        const nextMin = Math.max(0, Math.floor(minTop));
+        const nextMax = Math.ceil(maxBottom);
+        setMeasuredTextBounds((prev) => {
+          if (prev && Math.abs(prev.minY - nextMin) <= 1 && Math.abs(prev.maxY - nextMax) <= 1) {
+            return prev;
+          }
+          return { minY: nextMin, maxY: nextMax };
+        });
+      }
+    };
+
+    measureTextBlocks();
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) measureTextBlocks();
+      });
+    }
+    const rafId = requestAnimationFrame(measureTextBlocks);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [hasBodyContent, normalizedLayers.textBlocks, diary?.summary]);
 
   const cardPaperRef = useRef(null);
   const [previewScale, setPreviewScale] = useState(0.85);
@@ -508,6 +575,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
             className="relative shrink-0 overflow-hidden"
           >
             <div
+              ref={innerPaperRef}
               style={{
                 width: `${CANONICAL_WIDTH}px`,
                 height: `${canonicalContentHeight}px`,
@@ -546,6 +614,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                 return (
                   <div
                     key={block.id || `tb-${idx}`}
+                    data-card-text-block="true"
+                    data-scale={block.scale || 1}
                     style={{
                       position: 'absolute',
                       left: typeof block.x === 'number' ? `${block.x}px` : '0px',
@@ -555,6 +625,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                       zIndex: typeof block.layerOrder === 'number' ? block.layerOrder : idx + 1,
                       transform: `rotate(${block.rotation || 0}deg) scale(${block.scale || 1})`,
                       transformOrigin: 'center center',
+                      border: '1px solid transparent',
+                      boxSizing: 'border-box',
                     }}
                     className="p-1.5 rounded-lg select-none pointer-events-none"
                   >
@@ -566,8 +638,11 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                         color: textColor,
                         textAlign: block.textAlign || 'left',
                         lineHeight: 1.5,
+                        boxSizing: 'border-box',
                         whiteSpace: 'pre-wrap',
+                        overflowWrap: 'break-word',
                         wordBreak: 'break-word',
+                        letterSpacing: 'normal',
                         ...customBgStyle,
                       }}
                       className={`w-full ${bgClass}`}
@@ -582,6 +657,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                 diary.summary &&
                 diary.summary !== '기록된 일기' && (
                   <div
+                    data-card-text-block="true"
+                    data-scale="1"
                     style={{
                       position: 'absolute',
                       left: '18px',

@@ -214,6 +214,8 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                   zIndex: blockZIndex,
                   transform: `rotate(${blockRotation}deg) scale(${blockScale})`,
                   transformOrigin: 'center center',
+                  border: '1px solid transparent',
+                  boxSizing: 'border-box',
                   pointerEvents: 'none',
                   userSelect: 'none',
                 }}
@@ -228,8 +230,11 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                     textAlign: block.textAlign || 'left',
                     lineHeight: 1.5,
                     minHeight: `${minBoxHeight}px`,
+                    boxSizing: 'border-box',
                     whiteSpace: 'pre-wrap',
+                    overflowWrap: 'break-word',
                     wordBreak: 'break-word',
+                    letterSpacing: 'normal',
                     ...customBgStyle,
                   }}
                   className={`w-full select-none pointer-events-none ${bgClass}`}
@@ -691,12 +696,20 @@ export default function DiaryCanvas({
 
     (activeTextBlocks || []).forEach((t) => {
       if (!t || !t.text || t.text.trim().length === 0) return;
+      const mountedEl = textareaRefs.current?.[t.id];
+      if (mountedEl && mountedEl.offsetHeight > 0) {
+        const bottom = (t.y || 0) * scaleRatio + (mountedEl.offsetHeight + 16) * (t.scale || 1);
+        if (bottom > maxY) maxY = bottom;
+        return;
+      }
       const text = t.text;
+      const fontSz = t.fontSize || 18;
+      const blockW = Math.max(40, (t.width || CANONICAL_WIDTH) - 14);
       const lineCount = text.split('\n').reduce((acc, line) => {
-        const estWrapped = Math.max(1, Math.ceil((line.length * 12) / (t.width || CANONICAL_WIDTH)));
+        const estWrapped = Math.max(1, Math.ceil((line.length * fontSz * 0.92) / blockW));
         return acc + estWrapped;
       }, 0);
-      const approxLineH = Math.max(24, Math.round((t.fontSize || 18) * 1.4));
+      const approxLineH = Math.max(24, Math.round(fontSz * 1.5));
       const approxHeight = Math.max(36, lineCount * approxLineH + 16) * (t.scale || 1);
       const bottom = ((t.y || 0) + approxHeight) * scaleRatio;
       if (bottom > maxY) maxY = bottom;
@@ -749,7 +762,66 @@ export default function DiaryCanvas({
   const keyboardOffsetRef = useRef(keyboardOffset);
   useEffect(() => { keyboardOffsetRef.current = keyboardOffset; }, [keyboardOffset]);
 
-  // 선택/편집 중인 글상자가 가상 키보드나 하단 툴바에 가려지지 않도록 안전 가시 영역으로 자동 스크롤
+  // 캐럿(커서) Y 좌표를 정확히 계산하기 위한 숨김 미러 요소 ref
+  const caretMirrorRef = useRef(null);
+  useEffect(() => {
+    return () => {
+      if (caretMirrorRef.current && caretMirrorRef.current.parentNode) {
+        caretMirrorRef.current.parentNode.removeChild(caretMirrorRef.current);
+        caretMirrorRef.current = null;
+      }
+    };
+  }, []);
+
+  // textarea 내부 현재 커서(캐럿)의 스크롤 컨테이너 기준 상단/하단 Y 좌표 계산
+  const getCaretYBounds = useCallback((textareaEl, blockTopPx, blockScale = 1) => {
+    const computed = window.getComputedStyle(textareaEl);
+    const lineHeightPx = parseFloat(computed.lineHeight) || (parseFloat(computed.fontSize) || 18) * 1.5;
+    const totalH = Math.max(textareaEl.offsetHeight, textareaEl.scrollHeight);
+    const val = textareaEl.value || '';
+    const selEnd = typeof textareaEl.selectionEnd === 'number' ? textareaEl.selectionEnd : val.length;
+
+    // 1) 문장 끝(가장 흔한 연속 타이핑 상태)인 경우 실제 렌더링 바닥선을 바로 사용
+    if (selEnd >= val.length) {
+      const bottomY = blockTopPx + (totalH + 12) * blockScale;
+      const topY = Math.max(blockTopPx, bottomY - (lineHeightPx * 1.4) * blockScale);
+      return { caretTopPx: topY, caretBottomPx: bottomY };
+    }
+
+    // 2) 본문 중간 수정 중인 경우: 미러 div로 정확한 커서 줄 위치 계산
+    let mirror = caretMirrorRef.current;
+    if (!mirror) {
+      mirror = document.createElement('div');
+      mirror.style.position = 'fixed';
+      mirror.style.top = '-99999px';
+      mirror.style.left = '-99999px';
+      mirror.style.visibility = 'hidden';
+      mirror.style.pointerEvents = 'none';
+      document.body.appendChild(mirror);
+      caretMirrorRef.current = mirror;
+    }
+
+    mirror.style.boxSizing = 'border-box';
+    mirror.style.width = `${textareaEl.clientWidth}px`;
+    mirror.style.fontFamily = computed.fontFamily;
+    mirror.style.fontSize = computed.fontSize;
+    mirror.style.fontWeight = computed.fontWeight;
+    mirror.style.lineHeight = computed.lineHeight;
+    mirror.style.letterSpacing = computed.letterSpacing;
+    mirror.style.padding = computed.padding;
+    mirror.style.whiteSpace = 'pre-wrap';
+    mirror.style.overflowWrap = 'break-word';
+    mirror.style.wordBreak = 'break-word';
+
+    const beforeText = val.slice(0, selEnd);
+    mirror.textContent = beforeText + '\u200b';
+    const caretHeightFromTop = Math.max(lineHeightPx, mirror.scrollHeight);
+    const bottomY = blockTopPx + (caretHeightFromTop + 8) * blockScale;
+    const topY = Math.max(blockTopPx, bottomY - (lineHeightPx * 1.4) * blockScale);
+    return { caretTopPx: topY, caretBottomPx: bottomY };
+  }, []);
+
+  // 선택/편집 중인 글상자 및 현재 입력 커서(캐럿)가 가상 키보드나 하단 툴바에 가려지지 않도록 자동 스크롤
   // 모든 동적 값은 ref를 통해 참조하므로 함수 참조가 영구적으로 불변(stable) 유지됨
   const ensureTextBlockVisible = useCallback((blockId, options = {}) => {
     const scrollEl = scrollContainerRef.current;
@@ -763,31 +835,32 @@ export default function DiaryCanvas({
 
     const sRatio = scaleRatioRef.current || 1;
     const kbOffset = keyboardOffsetRef.current || 0;
+    const blockScale = block.scale || 1;
 
     const topPx = Math.round((block.y || 0) * sRatio);
     const textareaEl = textareaRefs.current ? textareaRefs.current[blockId] : null;
-    const blockHeight = textareaEl ? textareaEl.offsetHeight : Math.max(32, Math.round(36 * sRatio));
-    const bottomPx = topPx + blockHeight;
+    const { caretTopPx, caretBottomPx } = textareaEl
+      ? getCaretYBounds(textareaEl, topPx, blockScale)
+      : { caretTopPx: topPx, caretBottomPx: topPx + Math.max(32, Math.round(36 * sRatio)) };
 
     const currentScrollTop = scrollEl.scrollTop;
     const containerH = scrollEl.clientHeight;
 
-    // 하단 툴바(약 60~68px) 및 키보드 감안 안전 영역 하단 한계 (여유 마진 포함)
-    const safeBottomMargin = (kbOffset > 0 ? 80 : 70);
-    const safeVisibleHeight = Math.max(120, containerH - safeBottomMargin);
+    // 하단 플로팅 서식 툴바(~64px) + 가상 키보드 위 여유 여백을 감안한 안전 가시 하단 경계
+    const safeBottomMargin = kbOffset > 0 ? 96 : 136;
+    const safeVisibleHeight = Math.max(80, containerH - safeBottomMargin);
 
-    // 1) 텍스트 블록의 하단이 안전 가시 영역보다 아래로 내려간 경우 (툴바/키보드와 겹치거나 가려짐)
-    if (bottomPx > currentScrollTop + safeVisibleHeight) {
-      // 텍스트 블록 상단이 안전 가시 영역의 약 30% 지점에 여유 있게 위치하도록 부드럽게 스크롤
-      const targetScroll = Math.max(0, Math.round(topPx - (safeVisibleHeight * 0.3)));
+    // 1) 현재 입력 줄(캐럿) 하단이 키보드/하단 툴바 영역 아래로 내려간 경우 -> 커서 줄이 키보드 바로 위로 보이도록 스크롤
+    if (caretBottomPx > currentScrollTop + safeVisibleHeight) {
+      const targetScroll = Math.max(0, Math.round(caretBottomPx - safeVisibleHeight + 18));
       scrollEl.scrollTo({
         top: targetScroll,
         behavior: options.instant ? 'auto' : 'smooth'
       });
     }
-    // 2) 텍스트 블록 상단이 상단 헤더 뒤로 숨겨진 경우
-    else if (topPx < currentScrollTop + 15) {
-      const targetScroll = Math.max(0, Math.round(topPx - 20));
+    // 2) 현재 입력 줄(캐럿) 상단이 상단 헤더 뒤로 숨겨진 경우
+    else if (caretTopPx < currentScrollTop + 12) {
+      const targetScroll = Math.max(0, Math.round(caretTopPx - 16));
       scrollEl.scrollTo({
         top: targetScroll,
         behavior: options.instant ? 'auto' : 'smooth'
@@ -799,7 +872,7 @@ export default function DiaryCanvas({
         window.scrollTo(0, 0);
       }
     }
-  }, []);
+  }, [getCaretYBounds]);
 
   useEffect(() => {
     const vv = window.visualViewport;
@@ -2656,7 +2729,8 @@ export default function DiaryCanvas({
                 transformOrigin: 'center center',
                 touchAction: isViewMode ? 'auto' : 'pan-y',
                 backgroundColor: 'transparent',
-                border: isSelected && !isViewMode ? '1px solid rgba(0, 0, 0, 0.1)' : 'none',
+                border: isSelected && !isViewMode ? '1px solid rgba(0, 0, 0, 0.1)' : '1px solid transparent',
+                boxSizing: 'border-box',
                 pointerEvents: isViewMode ? 'none' : 'auto',
               }}
               className={`absolute select-text ${isSelected && !isViewMode && draggingItem?.id === block.id ? '' : 'transition-[border,box-shadow]'} p-1.5 rounded-lg`}
@@ -2699,8 +2773,11 @@ export default function DiaryCanvas({
                     textAlign: block.textAlign || 'left',
                     lineHeight: 1.5,
                     minHeight: `${minBoxHeight}px`,
+                    boxSizing: 'border-box',
                     whiteSpace: 'pre-wrap',
+                    overflowWrap: 'break-word',
                     wordBreak: 'break-word',
+                    letterSpacing: 'normal',
                     ...customBgStyle,
                   }}
                   className={`w-full select-none pointer-events-none ${bgClass}`}
@@ -2720,7 +2797,13 @@ export default function DiaryCanvas({
                   }}
                   value={block.text || ''}
                   placeholder={isSelected ? '텍스트를 입력하세요...' : ''}
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    requestAnimationFrame(() => ensureTextBlockVisible(block.id, { instant: false }));
+                  }}
+                  onKeyUp={() => {
+                    requestAnimationFrame(() => ensureTextBlockVisible(block.id, { instant: true }));
+                  }}
                   onFocus={() => {
                     setSelectedTextId(block.id);
                     setSelectedStickerId(null);
@@ -2732,9 +2815,14 @@ export default function DiaryCanvas({
                     setTimeout(() => ensureTextBlockVisible(block.id), 250);
                   }}
                   onChange={(e) => {
-                    updateTextBlock(block.id, { text: e.target.value });
-                    e.target.style.height = 'auto';
-                    e.target.style.height = `${Math.max(minBoxHeight, e.target.scrollHeight)}px`;
+                    const targetEl = e.target;
+                    updateTextBlock(block.id, { text: targetEl.value });
+                    targetEl.style.height = 'auto';
+                    targetEl.style.height = `${Math.max(minBoxHeight, targetEl.scrollHeight)}px`;
+                    // 내용이 길어져 키보드/툴바 아래로 내려가지 않도록 실시간 자동 스크롤 보정
+                    requestAnimationFrame(() => {
+                      ensureTextBlockVisible(block.id, { instant: true });
+                    });
                   }}
                   style={{
                     fontFamily: block.fontFamily || "'Paperlogy', sans-serif",
@@ -2744,6 +2832,11 @@ export default function DiaryCanvas({
                     textAlign: block.textAlign || 'left',
                     lineHeight: 1.5,
                     minHeight: `${minBoxHeight}px`,
+                    boxSizing: 'border-box',
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'break-word',
+                    wordBreak: 'break-word',
+                    letterSpacing: 'normal',
                     touchAction: 'pan-y',
                     ...customBgStyle,
                   }}
