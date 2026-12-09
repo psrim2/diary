@@ -3165,14 +3165,14 @@ export default function DiaryCanvas({
         
         {/* (1) 위쪽 상세 컨트롤 패널 (메뉴하위 툴바: 펜/텍스트/속지 모드일 때 표시) */}
         {(activeToolMode === 'pen' || activeToolMode === 'text' || activeToolMode === 'paper') && (
-        <div className="editor-sub-toolbar pointer-events-auto bg-[#fff] border border-[#FFF] rounded-[30px] p-2 sm:p-2.5 shadow-[0_2px_10px_0_rgba(0,0,0,0.10)] flex flex-col justify-center overflow-visible">
+        <div className="editor-sub-toolbar pointer-events-auto bg-[#fff] border border-[#FFF] rounded-[20px] p-2 sm:p-2.5 shadow-[0_2px_10px_0_rgba(0,0,0,0.10)] flex flex-col justify-center overflow-visible">
           
           {/* 펜 모드 상세 컨트롤 */}
           {activeToolMode === 'pen' && (
             <div className="flex flex-col space-y-1.5 sm:space-y-2 animate-fadeIn">
               {/* 상단: 펜 종류 & 되돌리기 */}
               <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-1 bg-[#F8F8F8] p-0.5 rounded-full text-xs border border-neutral-200/60">
+                <div className="flex items-center space-x-1 bg-[#F8F8F8] p-0.5 rounded-xl text-xs border border-neutral-200/60">
                   {PEN_TOOLS.map(tool => (
                     <button
                       key={tool.id}
@@ -3180,7 +3180,7 @@ export default function DiaryCanvas({
                         setActivePenTool(tool.id);
                         if (tool.size) setPenSize(tool.size);
                       }}
-                      className={`px-2.5 sm:px-3 py-1 rounded-full font-medium text-xs sm:text-sm transition ${
+                      className={`px-2.5 sm:px-3 py-1 rounded-lg font-medium text-xs sm:text-sm transition ${
                         activePenTool === tool.id ? 'bg-black text-white shadow-xs font-bold' : 'text-neutral-600 hover:text-black'
                       }`}
                     >
@@ -3315,7 +3315,7 @@ export default function DiaryCanvas({
                 <button
                   type="button"
                   onClick={handleAddTextBlock}
-                  className="flex-1 w-full py-2 px-4 rounded-full bg-black text-white hover:bg-neutral-800 active:scale-95 transition shadow-2xs flex items-center justify-center space-x-1.5 font-medium text-xs sm:text-sm cursor-pointer"
+                  className="flex-1 w-full py-2 px-4 rounded-xl bg-black text-white hover:bg-neutral-800 active:scale-95 transition shadow-2xs flex items-center justify-center space-x-1.5 font-medium text-xs sm:text-sm cursor-pointer"
                   title="새 글상자 추가"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -3327,7 +3327,7 @@ export default function DiaryCanvas({
                   <button
                     type="button"
                     onClick={handleAddTextBlock}
-                    className="w-8 h-8 rounded-full bg-black text-white hover:bg-neutral-800 active:scale-95 transition shadow-2xs flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-xl bg-black text-white hover:bg-neutral-800 active:scale-95 transition shadow-2xs flex items-center justify-center shrink-0 cursor-pointer"
                     title="새 글상자 추가"
                   >
                     <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -3412,7 +3412,7 @@ export default function DiaryCanvas({
                   <button
                     key={style.id}
                     onClick={() => setPaperStyle(style.id)}
-                    className={`flex-1 py-1.5 px-2.5 rounded-full text-xs sm:text-sm font-medium transition ${
+                    className={`flex-1 py-1.5 px-2.5 rounded-xl text-xs sm:text-sm font-medium transition ${
                       paperStyle === style.id
                         ? 'bg-black text-white shadow-2xs'
                         : 'bg-[#F8F8F8] text-neutral-700 hover:bg-neutral-200/70 border border-neutral-200/60'
