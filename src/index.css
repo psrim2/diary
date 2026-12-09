@@ -74,10 +74,12 @@ html, body {
   font-family: 'Paperlogy', 'Pretendard', sans-serif;
 }
 
-/* 전체 공통 종이 질감 배경 (가로 100% Fit + 세로 반복) */
+/* 전체 공통 종이 질감 배경 (가로 100% Fit + 세로 반복)
+   - html까지 동일 배경을 지정해 iOS safe-area(상단 상태바/하단 홈 인디케이터) 경계 이질감 최소화 */
+html,
 body,
 .app-paper-bg {
-  background-color: #fafafa;
+  background-color: #f7f7f7;
   background-image: url('./assets/paper-bg.jpg');
   background-size: 100% auto;
   background-repeat: repeat-y;
@@ -177,7 +179,7 @@ canvas {
   flex-direction: column;
   overflow: hidden;
   position: relative;
-  background-color: #fafafa;
+  background-color: #f7f7f7;
   background-image: url('./assets/paper-bg.jpg');
   background-size: 100% auto;
   background-repeat: repeat-y;

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 import { ADMIN_EMAIL } from '../firebase';
+import { restoreIOSChromeAfterKeyboard, refreshIOSStatusBarTint } from '../utils/iosViewport';
 
 // 화면 한 줄 표기를 위한 시각적 문자 길이 계산 (한글/전각 1.5, 영문/숫자/공백 1)
 const MAX_DIARY_NAME_CHARS = 18;
@@ -48,6 +49,21 @@ export default function SideMenuDrawer({
   const [tempDiaryName, setTempDiaryName] = useState(diaryName || '');
   const [toastMessage, setToastMessage] = useState(null);
   const renameInputRef = useRef(null);
+  const prevOpenRef = useRef(isOpen);
+
+  // 사이드바가 닫힐 때 iOS 상태바/인디케이터 색상이 어둡게 남지 않도록 복원
+  useEffect(() => {
+    if (prevOpenRef.current && !isOpen) {
+      restoreIOSChromeAfterKeyboard();
+    }
+    prevOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  const closeRenameModal = () => {
+    renameInputRef.current?.blur();
+    setIsRenameModalOpen(false);
+    restoreIOSChromeAfterKeyboard();
+  };
 
   useEffect(() => {
     // 데스크톱 환경에서만 자동 포커스 (모바일에서는 키보드 즉시 상승 시 화면 충돌 및 잔 흔들림 방지)
@@ -62,9 +78,10 @@ export default function SideMenuDrawer({
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
         if (isRenameModalOpen) {
-          setIsRenameModalOpen(false);
+          closeRenameModal();
         } else if (isVersionModalOpen) {
           setIsVersionModalOpen(false);
+          refreshIOSStatusBarTint();
         } else {
           onClose();
         }
@@ -141,7 +158,7 @@ export default function SideMenuDrawer({
       <div
         role="dialog"
         aria-modal="true"
-        className="fixed top-0 left-0 bottom-0 z-50 w-[300px] max-w-[85vw] app-paper-bg shadow-2xl flex flex-col justify-between border-r border-stone-200/90 animate-slideInLeft overflow-hidden"
+        className="fixed top-0 left-0 bottom-0 z-50 w-[300px] max-w-[85vw] bg-[#F8F8F8] shadow-2xl flex flex-col justify-between border-r border-stone-200/90 animate-slideInLeft overflow-hidden"
       >
         {/* 상단 헤더 & 컨텐츠 영역 */}
         <div className="flex-1 flex flex-col overflow-y-auto">
@@ -414,15 +431,14 @@ export default function SideMenuDrawer({
           if (!canSave) return;
           triggerHaptic('light');
           onChangeDiaryName?.(trimmedName);
-          setIsRenameModalOpen(false);
+          closeRenameModal();
           showToast('다이어리명이 변경되었습니다!');
         };
 
         return createPortal(
           <div
-            className="fixed top-0 left-0 right-0 z-[110] flex items-start sm:items-center justify-center bg-black/45 px-4 pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] sm:pt-4 pb-4 overflow-y-auto overscroll-contain"
-            style={{ height: 'var(--app-height, 100dvh)' }}
-            onClick={() => setIsRenameModalOpen(false)}
+            className="fixed inset-0 z-[110] flex items-start sm:items-center justify-center bg-black/45 px-4 pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] sm:pt-4 pb-4 overflow-y-auto overscroll-contain"
+            onClick={closeRenameModal}
           >
             <form
               onSubmit={handleSubmitRename}
@@ -444,6 +460,7 @@ export default function SideMenuDrawer({
                   type="text"
                   value={tempDiaryName}
                   onChange={(e) => setTempDiaryName(e.target.value)}
+                  onBlur={() => restoreIOSChromeAfterKeyboard()}
                   maxLength={MAX_DIARY_NAME_CHARS}
                   placeholder="다이어리 이름을 입력하세요"
                   className={`w-full px-3.5 py-2.5 rounded-xl border text-[16px] leading-snug font-bold text-stone-900 bg-stone-50 focus:bg-white focus:outline-none transition ${
@@ -469,7 +486,7 @@ export default function SideMenuDrawer({
                   type="button"
                   onClick={() => {
                     triggerHaptic('light');
-                    setIsRenameModalOpen(false);
+                    closeRenameModal();
                   }}
                   className="flex-1 py-2.5 px-3 rounded-xl border border-stone-200 bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 text-xs font-bold transition cursor-pointer"
                 >

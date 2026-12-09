@@ -6,8 +6,8 @@
   "id": "/",
   "display": "standalone",
   "display_override": ["standalone", "window-controls-overlay", "minimal-ui"],
-  "background_color": "#fafafa",
-  "theme_color": "#fafafa",
+  "background_color": "#f7f7f7",
+  "theme_color": "#f7f7f7",
   "orientation": "any",
   "icons": [
     {

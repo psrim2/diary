@@ -3,33 +3,29 @@ import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
 import './custom.css';
+import {
+  syncViewportHeight,
+  refreshIOSStatusBarTint,
+  restoreIOSChromeAfterKeyboard,
+} from './utils/iosViewport';
 
 // iOS Safari 및 모바일 브라우저 가상 키보드 & 뷰포트 완벽 동기화
 function setupVisualViewport() {
   if (typeof window === 'undefined') return;
 
+  let wasKeyboardOpen = false;
+
   const update = () => {
-    // 1) 목록 뷰(is-list-view)일 때는 브라우저 네이티브 창 스크롤(사파리 노치 탭 지원)을 허용하므로 강제 0 복원 제외
-    const isListView = document.body && document.body.classList.contains('is-list-view');
-    if (!isListView) {
-      // iOS Safari가 input/textarea 포커스 시 window를 강제 스크롤하는 것을 즉시 원복
-      if (window.scrollY !== 0 || window.scrollX !== 0) {
-        window.scrollTo(0, 0);
-      }
-      if (document.body && document.body.scrollTop !== 0) {
-        document.body.scrollTop = 0;
-      }
-      if (document.documentElement && document.documentElement.scrollTop !== 0) {
-        document.documentElement.scrollTop = 0;
-      }
-    }
+    syncViewportHeight({ resetScroll: true });
 
     const vv = window.visualViewport;
-    const vh = vv ? Math.round(vv.height) : window.innerHeight;
-
-    // 가상 키보드 활성화 시 실제 가시 높이(visualViewport.height)만 정확히 갱신
-    // (scroll 이벤트에서 top 좌표를 변경하면 피드백 루프로 인해 상하 진동/공튀김 현상이 발생하므로 top은 고정 유지)
-    document.documentElement.style.setProperty('--app-height', `${vh}px`);
+    const isKeyboardNowOpen = vv ? (window.innerHeight - vv.height) > 80 : false;
+    // 가상 키보드가 열려 있다가 닫히는 순간, iOS 인디케이터 영역이 어둡게 굳는 현상 복원
+    if (wasKeyboardOpen && !isKeyboardNowOpen) {
+      refreshIOSStatusBarTint();
+      setTimeout(() => refreshIOSStatusBarTint(), 180);
+    }
+    wasKeyboardOpen = isKeyboardNowOpen;
   };
 
   update();
@@ -40,9 +36,8 @@ function setupVisualViewport() {
   }
   window.addEventListener('resize', update);
 
-  // 포커스 진입/이탈 시 iOS의 뷰포트 애니메이션 단계별로 window.scrollTo(0, 0) 및 높이 보정
-  const handleFocus = (e) => {
-    // 다이어리명 변경 팝업 등 상단 고정 모달에서는 과도한 반복 스크롤 보정으로 인한 잔 흔들림 방지
+  // 포커스 진입 시: 다이어리명 변경 모달에서는 과도한 반복 스크롤 보정(잔 흔들림) 방지
+  const handleFocusIn = (e) => {
     if (e?.target?.closest?.('.diary-rename-modal')) {
       return;
     }
@@ -51,8 +46,13 @@ function setupVisualViewport() {
     });
   };
 
-  window.addEventListener('focusin', handleFocus);
-  window.addEventListener('focusout', handleFocus);
+  // 포커스 이탈(키보드 닫힘) 시: 모달 포함 모든 입력창에서 뷰포트 높이 및 iOS 인디케이터 색상 원복 보장
+  const handleFocusOut = () => {
+    restoreIOSChromeAfterKeyboard();
+  };
+
+  window.addEventListener('focusin', handleFocusIn);
+  window.addEventListener('focusout', handleFocusOut);
 }
 
 setupVisualViewport();

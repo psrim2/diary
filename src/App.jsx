@@ -951,6 +951,16 @@ function DiaryMainApp({ onOpenAdmin }) {
     <div className={`w-full ${
       isListView ? 'h-auto min-h-[100dvh] lg:h-[100dvh] overflow-visible lg:overflow-hidden' : 'h-[100dvh] overflow-hidden'
     } flex flex-col items-center justify-start font-sans text-stone-800 relative p-0 bg-transparent`}>
+      {/* 모바일 상단 인디케이터(상태바)와 종이 질감 배경 사이 경계를 자연스럽게 녹이는 상단 페더링 그라데이션 */}
+      <div
+        aria-hidden="true"
+        className="ios-indicator-top-feather fixed top-0 left-0 right-0 z-[35] pointer-events-none lg:hidden"
+        style={{
+          height: 'calc(env(safe-area-inset-top, 0px) + 18px)',
+          background:
+            'linear-gradient(to bottom, #f7f7f7 0%, #f7f7f7 env(safe-area-inset-top, 0px), rgba(247, 247, 247, 0.58) calc(env(safe-area-inset-top, 0px) + 6px), rgba(247, 247, 247, 0) 100%)',
+        }}
+      />
       {/* 
         모바일 & 태블릿 세로(<1024px): 100% 전체화면 핏 (100dvh, 테두리 없음), 단일 화면 전환식 (달력/목록 ↔ 작성창)
         - 다이어리 상세 입력창은 최대 크기(max-w-2xl) 유지 및 가로 중앙 정렬
