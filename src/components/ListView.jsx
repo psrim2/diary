@@ -14,7 +14,7 @@ const MONTH_NAMES_EN = [
 const DAY_NAMES_EN = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
 // 낱개 독립 슬라이딩 삭제 카드 컴포넌트
-function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipeOpen, onSwipeClose }) {
+function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipeOpen, onSwipeClose, showTopDivider = true }) {
   const [translateX, setTranslateX] = useState(0);
   const [isSwiping, setIsSwiping] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -475,8 +475,10 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
         isDeleting ? 'max-h-0 opacity-0 py-0 overflow-hidden' : ''
       }`}
     >
-      {/* 날짜-날짜 사이(및 월 헤더 하단 첫 일기 상단) 중간 구분 스트로크 */}
-      <div className="diary-list-item-divider mx-2 h-[1px] bg-[#222]" />
+      {/* 날짜-날짜 사이 중간 구분 스트로크 (월 표시 바로 아래 첫 번째 일기에는 미표시) */}
+      {showTopDivider && (
+        <div className="diary-list-item-divider mx-2 h-[1px] bg-[#222]" />
+      )}
 
       <div className="relative overflow-x-hidden">
       {/* [뒷면 삭제 액션: 고정 후 직접 클릭 시에만 삭제] */}
@@ -1269,14 +1271,24 @@ export default function ListView({
         )
       ) : (
         <div className="diary-list-feed pt-1 pb-10 space-y-6">
-          {monthKeys.map((key) => {
+          {monthKeys.map((key, monthIdx) => {
             const group = groupedByMonth[key];
             const monthName = MONTH_NAMES_EN[Math.max(0, Math.min(11, (group.month || 1) - 1))] || 'November';
+            const isFirstMonth = monthIdx === 0;
 
             return (
-              <div key={key} id={`month-group-${key}`} className="diary-list-month-group relative">
+              <div
+                key={key}
+                id={`month-group-${key}`}
+                className={`diary-list-month-group ${isFirstMonth ? 'is-first-month' : 'is-subsequent-month'} relative`}
+              >
+                {/* 이후 월(두 번째 월부터) 상단 #222 구분 라인 (좌우 마진 동일) */}
+                {!isFirstMonth && (
+                  <div className="diary-list-month-top-line mx-2 h-[1px] bg-[#222]" />
+                )}
+
                 {/* 8. 목록 월, 년도 영문 표기 sticky: z-30 및 불투명 종이 배경(app-paper-bg)으로 카드 스크롤 시 최상위 고정 유지 */}
-                <div className="diary-list-month-header sticky top-0 z-30 app-paper-bg pt-3.5 pb-2 -mx-4 px-6 border-b border-stone-200/50">
+                <div className="diary-list-month-header sticky top-0 z-30 app-paper-bg pt-3.5 pb-0 -mx-4 px-6">
                   <div className="diary-list-month-header-inner flex items-end justify-between">
                     <div className="diary-list-month-number text-5xl sm:text-6xl font-black text-black leading-none tracking-tight select-none">
                       {group.month}
@@ -1297,6 +1309,9 @@ export default function ListView({
                       </div>
                     </button>
                   </div>
+
+                  {/* 월 하단 #222 밑줄 (좌우 마진값 컨텐츠와 동일) */}
+                  <div className="diary-list-month-bottom-line w-full h-[1px] bg-[#222] mt-2.5" />
                 </div>
 
                 {/* 해당 월의 일기 목록 (썸네일 격자 보기 or 일반 카드 리스트) */}
@@ -1312,8 +1327,8 @@ export default function ListView({
                     ))}
                   </div>
                 ) : (
-                  <div className="diary-list-items pt-2">
-                    {group.items.map((diary) => (
+                  <div className="diary-list-items">
+                    {group.items.map((diary, itemIdx) => (
                       <div key={diary.id} id={`diary-card-${diary.date}`} className="diary-list-item-wrapper">
                         <DiaryCard
                           diary={diary}
@@ -1323,6 +1338,7 @@ export default function ListView({
                           isSwipeOpen={openSwipeCardId === diary.id}
                           onSwipeOpen={() => setOpenSwipeCardId(diary.id)}
                           onSwipeClose={() => setOpenSwipeCardId(null)}
+                          showTopDivider={itemIdx > 0}
                         />
                       </div>
                     ))}

@@ -159,10 +159,18 @@
 
 /* 월별 그룹 및 스티키 월 표시 영역 (12 / 2026 December) */
 .diary-list-month-group {}
+.diary-list-month-group.is-first-month {}
+.diary-list-month-group.is-subsequent-month {}
+.diary-list-month-top-line {
+  /* 이후 월(두 번째 월부터) 상단 구분선 (#222) */
+}
 .diary-list-month-header {
   /* 스티키 월 헤더 영역 */
 }
 .diary-list-month-header-inner {}
+.diary-list-month-bottom-line {
+  /* 월 하단 밑줄 (#222, 좌우 마진 컨텐츠와 동일) */
+}
 .diary-list-month-number {
   /* 큰 월 숫자 (12, 7 등) */
 }
