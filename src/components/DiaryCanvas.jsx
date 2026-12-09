@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
+import { flushSync } from 'react-dom';
 import { 
   ArrowLeft, 
   Check, 
@@ -1320,26 +1321,30 @@ export default function DiaryCanvas({
       const cleanedBlocks = textBlocks.filter(
         tb => tb.id === existingEmptyBlock.id || (tb.text && tb.text.trim().length > 0)
       );
-      if (cleanedBlocks.length !== textBlocks.length) {
-        setTextBlocks(cleanedBlocks);
-      }
+      const nextColor = penColor && existingEmptyBlock.color !== penColor ? penColor : existingEmptyBlock.color;
 
-      setSelectedTextId(existingEmptyBlock.id);
-      setSelectedStickerId(null);
-      setActiveToolMode('text');
-
-      // 현재 선택된 펜 색상으로 텍스트 색상 동기화
-      if (penColor && existingEmptyBlock.color !== penColor) {
-        updateTextBlock(existingEmptyBlock.id, { color: penColor });
-      }
-
-      // textarea에 포커스 부여
-      setTimeout(() => {
-        const textareaEl = textareaRefs.current?.[existingEmptyBlock.id];
-        if (textareaEl) {
-          textareaEl.focus();
+      // flushSync로 DOM 업데이트를 동기 완료한 직후 즉시 focus() 호출 (iOS Safari/모바일 가상 키보드 즉시 활성화 보장)
+      flushSync(() => {
+        if (cleanedBlocks.length !== textBlocks.length || nextColor !== existingEmptyBlock.color) {
+          setTextBlocks(
+            cleanedBlocks.map((tb) =>
+              tb.id === existingEmptyBlock.id ? { ...tb, color: nextColor } : tb
+            )
+          );
         }
-      }, 50);
+        setSelectedTextId(existingEmptyBlock.id);
+        setSelectedStickerId(null);
+        setActiveToolMode('text');
+      });
+
+      const textareaEl = textareaRefs.current?.[existingEmptyBlock.id];
+      if (textareaEl) {
+        textareaEl.focus({ preventScroll: true });
+        try {
+          const len = textareaEl.value.length;
+          textareaEl.setSelectionRange(len, len);
+        } catch {}
+      }
 
       setTimeout(() => ensureTextBlockVisible(existingEmptyBlock.id), 60);
       setTimeout(() => ensureTextBlockVisible(existingEmptyBlock.id), 250);
@@ -1403,21 +1408,26 @@ export default function DiaryCanvas({
       layerOrder: getNextLayerOrder(),
     };
     newlyCreatedBlockIdRef.current = newId;
-    setTextBlocks(prev => [...prev.filter(tb => tb.text && tb.text.trim().length > 0), newBlock]);
-    setSelectedTextId(newId);
-    setSelectedStickerId(null);
-    setActiveToolMode('text');
+    // flushSync로 새 textarea를 사용자 클릭 제스처 스택 안에서 즉시 DOM에 마운트하고 동기 focus() 호출
+    // -> iOS Safari/PWA 및 모바일 브라우저에서 1회 클릭만으로 가상 키보드 즉시 활성화
+    flushSync(() => {
+      setTextBlocks(prev => [...prev.filter(tb => tb.text && tb.text.trim().length > 0), newBlock]);
+      setSelectedTextId(newId);
+      setSelectedStickerId(null);
+      setActiveToolMode('text');
+    });
+
+    const textareaEl = textareaRefs.current?.[newId];
+    if (textareaEl) {
+      textareaEl.focus({ preventScroll: true });
+      try {
+        textareaEl.setSelectionRange(0, 0);
+      } catch {}
+    }
+
     if (window.scrollY > 2 || window.scrollX > 2) {
       window.scrollTo(0, 0);
     }
-
-    // 새로 생성된 글상자의 textarea에 포커스 전달
-    setTimeout(() => {
-      const textareaEl = textareaRefs.current?.[newId];
-      if (textareaEl) {
-        textareaEl.focus();
-      }
-    }, 50);
 
     // 새로 생성된 글상자가 키보드나 하단 툴바 뒤에 가려지지 않도록 안전 가시 영역으로 자동 스크롤
     setTimeout(() => ensureTextBlockVisible(newId), 60);
