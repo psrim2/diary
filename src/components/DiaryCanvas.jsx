@@ -47,13 +47,8 @@ import StickerPalette from './StickerPalette';
 import PaperSelectModal from './PaperSelectModal';
 import DatePickerModal from './DatePickerModal';
 import RepStickerFullscreenModal from './RepStickerFullscreenModal';
-import PolaroidPhoto, { formatPolaroidDate } from './PolaroidPhoto';
+import PolaroidPhoto from './PolaroidPhoto';
 import { triggerHaptic } from '../utils/haptics';
-
-function getRandomPolaroidRotation() {
-  const angles = [-2, -1.7, -1.4, -1.1, -0.8, 0.8, 1.1, 1.4, 1.7, 2];
-  return angles[Math.floor(Math.random() * angles.length)];
-}
 
 function isImageAsset(val) {
   if (typeof val !== 'string') return false;
@@ -432,8 +427,7 @@ export default function DiaryCanvas({
   // 모바일: 타이핑('text') Default / 태블릿 & PC: 드로잉('pen') Default
   const [activeToolMode, setActiveToolMode] = useState(() => getDefaultToolMode());
 
-  // 사진 첨부(최대 1장) 카메라/사진첩 인풋 및 업로드 상태
-  const cameraInputRef = useRef(null);
+  // 사진 첨부(최대 1장) 네이티브 선택 인풋(사진 보관함/사진 찍기/파일 선택) 및 업로드 상태
   const galleryInputRef = useRef(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
@@ -1672,6 +1666,7 @@ export default function DiaryCanvas({
     }
 
     setIsUploadingPhoto(true);
+    setActiveToolMode('photo');
     try {
       const compressed = await compressDiaryPhoto(file);
       const uploaded = await uploadDiaryPhoto(user?.uid, compressed.blob, compressed.dataUrl);
@@ -1683,7 +1678,7 @@ export default function DiaryCanvas({
       const prevPhoto = (stickers || []).find((s) => s && (s.isPhoto || s.type === 'photo'));
 
       if (prevPhoto) {
-        // 이미 1장이 첨부되어 있으면 기존 사진을 교체 (1장 제한 엄격 보장)
+        // 이미 1장이 첨부되어 있으면 기존 사진을 교체 (1장 제한 엄격 보장, 회전 없음)
         if (prevPhoto.storagePath && prevPhoto.storagePath !== uploaded.storagePath) {
           deleteDiaryPhotoFromStorage(prevPhoto.storagePath);
         }
@@ -1698,9 +1693,7 @@ export default function DiaryCanvas({
           storagePath: uploaded.storagePath || '',
           width: PHOTO_OUTER_W,
           height: PHOTO_OUTER_H,
-          rotation: typeof prevPhoto.rotation === 'number' && prevPhoto.rotation !== 0
-            ? prevPhoto.rotation
-            : getRandomPolaroidRotation(),
+          rotation: 0,
           caption: prevPhoto.caption || '',
           layerOrder: getNextLayerOrder(),
         };
@@ -1714,7 +1707,7 @@ export default function DiaryCanvas({
         triggerHaptic('light');
         showToast('폴라로이드 사진이 변경되었습니다.');
       } else {
-        // 신규 사진 추가: 기존 글상자 아래쪽(또는 상단 여백)에 가로 중앙 배치 + -2도~2도 랜덤 회전
+        // 신규 사진 추가: 기존 글상자 아래쪽(또는 상단 여백)에 가로 중앙 배치 (회전 없음)
         const nonEmptyBlocks = (textBlocks || []).filter((tb) => tb && tb.text && tb.text.trim().length > 0);
         let targetY = 24;
         if (nonEmptyBlocks.length > 0) {
@@ -1742,7 +1735,7 @@ export default function DiaryCanvas({
           y: targetY,
           width: PHOTO_OUTER_W,
           height: PHOTO_OUTER_H,
-          rotation: getRandomPolaroidRotation(),
+          rotation: 0,
           scale: 1,
           caption: '',
           layerOrder: getNextLayerOrder(),
@@ -3209,6 +3202,8 @@ export default function DiaryCanvas({
                         photoWidthPx={scaledPixelW}
                         scaleRatio={scaleRatio}
                         alt={sticker.label || '일기 폴라로이드 사진'}
+                        editable={isSelected && !isViewMode}
+                        onChangeCaption={(nextCaption) => updateSticker(sticker.id, { caption: nextCaption })}
                       />
                     );
                   }
@@ -3345,27 +3340,18 @@ export default function DiaryCanvas({
           className="editor-bottom-toolbar-container absolute bottom-4 left-1/2 transform -translate-x-1/2 z-40 w-[90%] max-w-lg flex flex-col space-y-2 pointer-events-none transition-[bottom] duration-150 ease-out"
         >
         
-        {/* 숨겨진 사진 촬영 / 사진첩 파일 인풋 (최대 1장) */}
-        <input
-          ref={cameraInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={handlePhotoFileSelected}
-          className="hidden"
-          aria-label="사진 찍기"
-        />
+        {/* 숨겨진 사진 선택 인풋 (iOS에서 사진 보관함 / 사진 찍기 / 파일 선택 3가지 네이티브 메뉴 즉시 호출) */}
         <input
           ref={galleryInputRef}
           type="file"
           accept="image/*"
           onChange={handlePhotoFileSelected}
           className="hidden"
-          aria-label="사진첩에서 사진 불러오기"
+          aria-label="사진 불러오기"
         />
 
         {/* (1) 위쪽 상세 컨트롤 패널 (메뉴하위 툴바: 펜/텍스트/사진/속지 모드일 때 표시) */}
-        {(activeToolMode === 'pen' || activeToolMode === 'text' || activeToolMode === 'photo' || activeToolMode === 'paper') && (
+        {(activeToolMode === 'pen' || activeToolMode === 'text' || (activeToolMode === 'photo' && (isUploadingPhoto || Boolean(existingPhoto))) || activeToolMode === 'paper') && (
         <div className="editor-sub-toolbar pointer-events-auto bg-[#fff] border border-[#FFF] rounded-[20px] p-2 sm:p-2.5 shadow-[0_2px_10px_0_rgba(0,0,0,0.10)] flex flex-col justify-center overflow-visible">
           
           {/* 펜 모드 상세 컨트롤 */}
@@ -3605,7 +3591,7 @@ export default function DiaryCanvas({
             </div>
           )}
 
-          {/* 사진 모드 상세 컨트롤 (v2.0: 사진 찍기 / 사진첩 불러오기, 최대 1장 제한) */}
+          {/* 사진 모드 상세 컨트롤 (v2.0: 최대 1장 제한 · 변경 / 삭제) */}
           {activeToolMode === 'photo' && (
             <div className="editor-photo-sub-controls flex flex-col w-full gap-1.5 animate-fadeIn text-xs sm:text-sm">
               {isUploadingPhoto ? (
@@ -3613,69 +3599,21 @@ export default function DiaryCanvas({
                   <Loader2 className="w-4 h-4 animate-spin text-black" />
                   <span>사진을 불러오는 중...</span>
                 </div>
-              ) : !existingPhoto ? (
-                <div className="flex items-center gap-1.5 w-full">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      cameraInputRef.current?.click();
-                    }}
-                    className="editor-photo-camera-btn flex-1 py-2 px-3 rounded-xl bg-black text-white hover:bg-neutral-800 active:scale-95 transition shadow-2xs flex items-center justify-center space-x-1.5 font-medium text-xs sm:text-sm cursor-pointer"
-                    title="카메라로 사진 찍기"
-                  >
-                    <Camera className="w-4 h-4" strokeWidth={2.2} />
-                    <span>사진 찍기</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('light');
-                      galleryInputRef.current?.click();
-                    }}
-                    className="editor-photo-gallery-btn flex-1 py-2 px-3 rounded-xl bg-[#F8F8F8] text-neutral-900 hover:bg-neutral-200/70 border border-neutral-200/70 active:scale-95 transition flex items-center justify-center space-x-1.5 font-medium text-xs sm:text-sm cursor-pointer"
-                    title="사진첩에서 사진 불러오기"
-                  >
-                    <ImageIcon className="w-4 h-4" strokeWidth={2.2} />
-                    <span>사진첩</span>
-                  </button>
-                </div>
-              ) : (
+              ) : existingPhoto ? (
                 <div className="flex flex-col gap-1.5 w-full">
                   <div className="flex items-center justify-between px-1 text-[11px] text-neutral-500">
                     <span className="font-semibold text-neutral-700">사진 1/1장 첨부됨</span>
-                    <span>일기당 최대 1장 · 변경 또는 삭제 가능</span>
+                    <span>하단 날짜를 탭해 메모 수정</span>
                   </div>
-                  {/* 폴라로이드 하단 여백 한 줄 메모 입력 (비워두면 해당 일기 날짜 자동 표기) */}
-                  <input
-                    type="text"
-                    value={existingPhoto.caption || ''}
-                    onChange={(e) => updateSticker(existingPhoto.id, { caption: e.target.value })}
-                    maxLength={24}
-                    placeholder={`폴라로이드 한 줄 메모 (기본: ${formatPolaroidDate(activeDate)})`}
-                    className="editor-photo-caption-input w-full bg-[#F8F8F8] border border-neutral-200/80 rounded-xl px-3 py-1.5 text-xs text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-400"
-                  />
                   <div className="flex items-center gap-1.5 w-full">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('light');
-                        cameraInputRef.current?.click();
-                      }}
-                      className="editor-photo-camera-btn flex-1 py-1.5 px-2.5 rounded-xl bg-[#F8F8F8] text-neutral-800 hover:bg-neutral-200/70 border border-neutral-200/70 active:scale-95 transition flex items-center justify-center space-x-1 font-medium text-xs cursor-pointer"
-                      title="카메라로 사진 교체"
-                    >
-                      <Camera className="w-3.5 h-3.5" strokeWidth={2.2} />
-                      <span>다시 찍기</span>
-                    </button>
                     <button
                       type="button"
                       onClick={() => {
                         triggerHaptic('light');
                         galleryInputRef.current?.click();
                       }}
-                      className="editor-photo-gallery-btn flex-1 py-1.5 px-2.5 rounded-xl bg-[#F8F8F8] text-neutral-800 hover:bg-neutral-200/70 border border-neutral-200/70 active:scale-95 transition flex items-center justify-center space-x-1 font-medium text-xs cursor-pointer"
-                      title="사진첩에서 사진 교체"
+                      className="editor-photo-gallery-btn flex-1 py-1.5 px-3 rounded-xl bg-[#F8F8F8] text-neutral-800 hover:bg-neutral-200/70 border border-neutral-200/70 active:scale-95 transition flex items-center justify-center space-x-1.5 font-medium text-xs cursor-pointer"
+                      title="사진 변경 (사진 보관함 / 사진 찍기 / 파일 선택)"
                     >
                       <ImageIcon className="w-3.5 h-3.5" strokeWidth={2.2} />
                       <span>사진 변경</span>
@@ -3683,7 +3621,7 @@ export default function DiaryCanvas({
                     <button
                       type="button"
                       onClick={handleDeleteExistingPhoto}
-                      className="editor-photo-delete-btn py-1.5 px-3 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 border border-red-200/60 active:scale-95 transition flex items-center justify-center space-x-1 font-medium text-xs cursor-pointer shrink-0"
+                      className="editor-photo-delete-btn py-1.5 px-3.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 border border-red-200/60 active:scale-95 transition flex items-center justify-center space-x-1 font-medium text-xs cursor-pointer shrink-0"
                       title="첨부된 사진 삭제"
                     >
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={2.2} />
@@ -3691,7 +3629,7 @@ export default function DiaryCanvas({
                     </button>
                   </div>
                 </div>
-              )}
+              ) : null}
             </div>
           )}
 
@@ -3765,21 +3703,19 @@ export default function DiaryCanvas({
               <PenTool className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={activeToolMode === 'pen' ? 2.6 : 2} />
             </button>
 
-            {/* 2.5. 사진 첨부 아이콘 (ImagePlus - 최대 1장) */}
+            {/* 2.5. 사진 첨부 아이콘 (ImagePlus - 최대 1장, 미첨부 시 네이티브 3종 메뉴 바로 실행) */}
             <button
               type="button"
               onClick={() => {
                 triggerHaptic('light');
                 setSelectedTextId(null);
-                if (activeToolMode === 'photo') {
+                if (!existingPhoto) {
+                  galleryInputRef.current?.click();
+                } else if (activeToolMode === 'photo') {
                   setActiveToolMode('none');
                 } else {
                   setActiveToolMode('photo');
-                  if (existingPhoto) {
-                    setSelectedStickerId(existingPhoto.id);
-                  } else {
-                    setSelectedStickerId(null);
-                  }
+                  setSelectedStickerId(existingPhoto.id);
                 }
               }}
               className={`editor-menu-photo-btn relative p-1.5 rounded-full transition-all cursor-pointer ${
