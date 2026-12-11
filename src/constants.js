@@ -10,6 +10,7 @@ export const PAPER_STYLES = [
 export const FONTS = [
   { id: 'paperlogy', name: '페이퍼로지', family: "'Paperlogy', sans-serif", defaultSize: 18, weight: 600 },
   { id: 'sans', name: '고딕체', family: "'Pretendard', sans-serif", defaultSize: 15 },
+  { id: 'cafe24ssukssuk', name: '카페24쑥쑥체', family: "'Cafe24Ssukssuk', sans-serif", defaultSize: 18 },
   { id: 'gaegu', name: '개구체', family: "'Gaegu', cursive", defaultSize: 20 },
   { id: 'hand', name: '손글씨체', family: "'Nanum Pen Script', cursive", defaultSize: 22 },
   { id: 'caveat', name: '영문필기체', family: "'Caveat', cursive", defaultSize: 22 },

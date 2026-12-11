@@ -53,6 +53,15 @@
   font-display: block;
 }
 
+/* 카페24 쑥쑥 (Cafe24Ssukssuk) 웹폰트 정의 */
+@font-face {
+  font-family: 'Cafe24Ssukssuk';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_twelve@1.1/Cafe24Ssukssuk.woff') format('woff');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --app-height: 100dvh;
 }
