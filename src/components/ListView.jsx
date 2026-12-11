@@ -135,9 +135,9 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
 
       hasNonTextContent = true;
       const isPhoto = sticker.isPhoto || sticker.type === 'photo';
-      const defaultH = isPhoto ? 140 : isTape ? 24 : 56;
+      const defaultH = isPhoto ? 168 : isTape ? 24 : 56;
       const baseH = isPhoto
-        ? Math.min(180, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH)
+        ? Math.min(260, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH) + 14
         : isTape
         ? Math.min(28, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH)
         : Math.min(56, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH);
@@ -692,7 +692,23 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                 >
                   {(() => {
                     const resolvedImg = resolveStickerImage(sticker);
+                    const isPhotoItem = sticker.isPhoto || sticker.type === 'photo';
                     if (resolvedImg) {
+                      if (isPhotoItem) {
+                        return (
+                          <div className="diary-photo-frame bg-white p-1.5 rounded-lg shadow-[0_2px_10px_rgba(0,0,0,0.12)] border border-black/5">
+                            <img
+                              src={resolvedImg}
+                              alt=""
+                              draggable={false}
+                              style={{
+                                imageRendering: '-webkit-optimize-contrast',
+                              }}
+                              className="diary-photo-img w-[168px] h-auto object-contain select-none block rounded-[4px]"
+                            />
+                          </div>
+                        );
+                      }
                       return (
                         <img
                           src={resolvedImg}
@@ -704,8 +720,6 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                           className={
                             sticker.category === 'tape' || sticker.type === 'tape'
                               ? 'w-28 h-auto object-contain select-none block'
-                              : sticker.isPhoto || sticker.type === 'photo'
-                              ? 'w-36 h-auto object-contain select-none block'
                               : 'w-14 h-auto max-h-14 object-contain select-none block'
                           }
                         />

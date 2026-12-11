@@ -399,7 +399,9 @@ function DiaryMainApp({ onOpenAdmin }) {
         const lightweight = diaries.map((diary) => {
           if (!diary) return diary;
           const sanitizedStickers = (Array.isArray(diary.stickers) ? diary.stickers : []).map((st) => {
+            const isPhotoItem = st?.isPhoto || st?.type === 'photo';
             if (
+              !isPhotoItem &&
               st?.imageUrl &&
               typeof st.imageUrl === 'string' &&
               st.imageUrl.startsWith('data:') &&
@@ -1210,6 +1212,7 @@ function DiaryMainApp({ onOpenAdmin }) {
           <DiaryCanvas
             diary={activeEditorDiary}
             diaryName={diaryName}
+            user={user}
             diaries={diaries}
             editorPrefs={editorPrefs}
             initialViewMode={isViewMode}

@@ -1392,3 +1392,57 @@ export async function updateCategoriesOrder(reorderedList) {
   return updatedList;
 }
 
+/**
+ * 14. 일기 첨부 사진 업로드 (v2.0 - 최대 1장)
+ * - Firebase Storage 가용 시 Storage에 업로드 후 Download URL 반환
+ * - 비로그인(게스트) 또는 Storage 미활성화/타임아웃 시 압축된 JPEG Data URL 즉시 폴백
+ */
+export async function uploadDiaryPhoto(uid, compressedBlob, compressedDataUrl) {
+  if (uid && storage && isStorageBucketAvailable && compressedBlob) {
+    const timestamp = Date.now();
+    const rand = Math.random().toString(36).slice(2, 8);
+    const candidatePath = `users/${uid}/diary_photos/${timestamp}_${rand}.jpg`;
+    const fileRef = storageRef(storage, candidatePath);
+
+    try {
+      await withTimeout(
+        uploadBytes(fileRef, compressedBlob, {
+          contentType: 'image/jpeg',
+        }),
+        2500,
+        'DIARY_PHOTO_UPLOAD_TIMEOUT'
+      );
+      const downloadUrl = await withTimeout(
+        getDownloadURL(fileRef),
+        2000,
+        'DIARY_PHOTO_URL_TIMEOUT'
+      );
+      return {
+        imageUrl: downloadUrl,
+        storagePath: candidatePath,
+      };
+    } catch (err) {
+      isStorageBucketAvailable = false;
+      console.warn('[DiaryPhoto Storage 폴백] 압축 Data URL로 안전 저장합니다:', err?.message || err);
+    }
+  }
+
+  return {
+    imageUrl: compressedDataUrl,
+    storagePath: '',
+  };
+}
+
+/**
+ * 14-1. 교체/삭제된 일기 사진 Storage 원본 정리 (실패 시 조용히 무시)
+ */
+export async function deleteDiaryPhotoFromStorage(storagePath) {
+  if (!storagePath || !storage || !isStorageBucketAvailable) return;
+  try {
+    await deleteObject(storageRef(storage, storagePath));
+  } catch (err) {
+    console.warn('[DiaryPhoto Storage] 기존 사진 정리 무시:', err?.message || err);
+  }
+}
+
+

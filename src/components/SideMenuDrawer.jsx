@@ -426,7 +426,7 @@ export default function SideMenuDrawer({
                   </div>
                 </div>
                 <span className="text-[10px] font-bold text-neutral-500 bg-neutral-200/70 px-2 py-0.5 rounded-full shrink-0">
-                  v1.1.0
+                  v2.0
                 </span>
               </button>
 
@@ -485,7 +485,7 @@ export default function SideMenuDrawer({
         {/* 하단 푸터 (버전 정보 및 카피라이트) */}
         <div className="px-5 py-3.5 border-t border-neutral-200/70 bg-neutral-50/70 shrink-0 text-center">
           <div className="text-[10px] font-bold text-neutral-400">
-            My Analog Diary • v1.1.0
+            My Analog Diary • v2.0
           </div>
         </div>
       </div>
@@ -815,31 +815,31 @@ export default function SideMenuDrawer({
               아날로그 다이어리
             </h3>
             <div className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-600 text-[11px] font-bold mt-1 mb-4">
-              <span>Version 1.1.0</span>
+              <span>Version 2.0</span>
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
             </div>
 
             {/* 업데이트 내역 리스트 */}
             <div className="w-full text-left bg-neutral-50 rounded-2xl p-3.5 border border-neutral-200/80 space-y-2 text-xs">
               <div className="font-bold text-neutral-800 text-[11px] pb-1 border-b border-neutral-200/60">
-                ✨ 최근 주요 업데이트 내역
+                ✨ v2.0 주요 업데이트 내역
               </div>
               <div className="space-y-1.5 text-neutral-600 text-[11px] leading-relaxed">
                 <div className="flex items-start space-x-1.5">
                   <span className="text-neutral-400">•</span>
-                  <span>사이드 메뉴 추가 (프로필, 공유, 버전 정보)</span>
+                  <span>일기 사진 찍기 & 사진첩 불러오기 추가 (일기당 최대 1장)</span>
                 </div>
                 <div className="flex items-start space-x-1.5">
                   <span className="text-neutral-400">•</span>
-                  <span>디바이스 간 초고속 실시간 클라우드 동기화</span>
+                  <span>기본 글꼴·크기 및 기본 속지 배경 설정 (클라우드 동기화)</span>
                 </div>
                 <div className="flex items-start space-x-1.5">
                   <span className="text-neutral-400">•</span>
-                  <span>아이폰 Retina 고해상도 무손실 SVG 스티커 최적화</span>
+                  <span>카페24쑥쑥체 추가 및 전체 달력 연간 휴일·기록 카운팅</span>
                 </div>
                 <div className="flex items-start space-x-1.5">
                   <span className="text-neutral-400">•</span>
-                  <span>감성 손글씨 드로잉 및 속지 커스텀 지원</span>
+                  <span>아날로그 종이 질감 UI 및 모바일 편집 툴바 고도화</span>
                 </div>
               </div>
             </div>

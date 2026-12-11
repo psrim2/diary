@@ -18,10 +18,21 @@ import {
   X,
   AlignLeft,
   AlignCenter,
-  AlignRight
+  AlignRight,
+  Camera,
+  Image as ImageIcon,
+  ImagePlus,
+  Loader2
 } from 'lucide-react';
 import { PEN_TOOLS, PAPER_STYLES, FONTS } from '../constants';
-import { subscribeToDecorations, subscribeToCategories, FIXED_CATEGORY_IDS } from '../firebase';
+import {
+  subscribeToDecorations,
+  subscribeToCategories,
+  FIXED_CATEGORY_IDS,
+  uploadDiaryPhoto,
+  deleteDiaryPhotoFromStorage
+} from '../firebase';
+import { compressDiaryPhoto } from '../utils/photoUpload';
 import { 
   normalizeDiaryLayers, 
   buildStrokeBands, 
@@ -254,7 +265,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
             const topPx = Math.round((sticker.y || 0) * scaleRatio);
             const isTape = sticker.category === 'tape' || sticker.type === 'tape';
             const isPhoto = sticker.isPhoto || sticker.type === 'photo';
-            const basePixelW = isTape ? 112 : isPhoto ? 140 : 56;
+            const basePixelW = isTape ? 112 : isPhoto ? 168 : 56;
             const scaledPixelW = Math.max(24, Math.round(basePixelW * scaleRatio));
             const resolvedImg = resolveStickerImage(sticker);
 
@@ -272,19 +283,37 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                 className={`canvas-sticker-item canvas-sticker-category-${sticker.category || (isTape ? 'tape' : isPhoto ? 'photo' : 'sticker')} ${sticker.isGif ? 'canvas-sticker-type-gif' : 'canvas-sticker-type-image'} absolute select-none p-0 pointer-events-none`}
               >
                 {resolvedImg ? (
-                  <img
-                    src={resolvedImg}
-                    alt=""
-                    draggable={false}
-                    decoding="sync"
-                    loading="eager"
-                    style={{
-                      width: `${scaledPixelW}px`,
-                      height: 'auto',
-                      imageRendering: '-webkit-optimize-contrast',
-                    }}
-                    className="object-contain select-none pointer-events-none block"
-                  />
+                  isPhoto ? (
+                    <div className="diary-photo-frame bg-white p-1.5 rounded-lg shadow-[0_2px_10px_rgba(0,0,0,0.12)] border border-black/5">
+                      <img
+                        src={resolvedImg}
+                        alt=""
+                        draggable={false}
+                        decoding="sync"
+                        loading="eager"
+                        style={{
+                          width: `${scaledPixelW}px`,
+                          height: 'auto',
+                          imageRendering: '-webkit-optimize-contrast',
+                        }}
+                        className="diary-photo-img object-contain select-none pointer-events-none block rounded-[4px]"
+                      />
+                    </div>
+                  ) : (
+                    <img
+                      src={resolvedImg}
+                      alt=""
+                      draggable={false}
+                      decoding="sync"
+                      loading="eager"
+                      style={{
+                        width: `${scaledPixelW}px`,
+                        height: 'auto',
+                        imageRendering: '-webkit-optimize-contrast',
+                      }}
+                      className="object-contain select-none pointer-events-none block"
+                    />
+                  )
                 ) : isTape ? (
                   <div
                     className="rounded shadow-xs relative overflow-hidden"
@@ -324,6 +353,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
 export default function DiaryCanvas({ 
   diary, 
   diaryName, 
+  user = null,
   onSave, 
   onDelete, 
   onBack, 
@@ -400,9 +430,14 @@ export default function DiaryCanvas({
   const defaultPaperPref = editorPrefs?.defaultPaperStyle || 'lined';
   const [paperStyle, setPaperStyle] = useState(diary?.paperStyle || defaultPaperPref);
   
-  // 하단 툴바 활성 모드: 'none' | 'text' | 'pen' | 'sticker' | 'paper'
+  // 하단 툴바 활성 모드: 'none' | 'text' | 'pen' | 'photo' | 'sticker' | 'paper'
   // 모바일: 타이핑('text') Default / 태블릿 & PC: 드로잉('pen') Default
   const [activeToolMode, setActiveToolMode] = useState(() => getDefaultToolMode());
+
+  // 사진 첨부(최대 1장) 카메라/사진첩 인풋 및 업로드 상태
+  const cameraInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   // 모달 상태
   const [isWeatherOpen, setIsWeatherOpen] = useState(false);
@@ -1612,8 +1647,141 @@ export default function DiaryCanvas({
   };
 
   const deleteSticker = (id) => {
+    const target = (stickers || []).find((s) => s.id === id);
+    if (target && (target.isPhoto || target.type === 'photo') && target.storagePath) {
+      deleteDiaryPhotoFromStorage(target.storagePath);
+    }
     setStickers(prev => prev.filter(s => s.id !== id));
     if (selectedStickerId === id) setSelectedStickerId(null);
+  };
+
+  // 현재 일기에 첨부된 사진 (최대 1장 제한)
+  const existingPhoto = useMemo(() => {
+    return (stickers || []).find((s) => s && (s.isPhoto || s.type === 'photo')) || null;
+  }, [stickers]);
+
+  // 사진 촬영 / 사진첩 파일 선택 핸들러 (최대 1장 제한: 기존 사진이 있으면 교체)
+  const handlePhotoFileSelected = async (e) => {
+    const file = e?.target?.files?.[0];
+    if (e?.target) {
+      e.target.value = '';
+    }
+    if (!file) return;
+
+    if (!file.type.startsWith('image/') && !/\.(heic|heif|jpg|jpeg|png|webp|gif)$/i.test(file.name || '')) {
+      showToast('이미지 파일만 첨부할 수 있습니다.');
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    try {
+      const compressed = await compressDiaryPhoto(file);
+      const uploaded = await uploadDiaryPhoto(user?.uid, compressed.blob, compressed.dataUrl);
+
+      const PHOTO_CANONICAL_W = 168;
+      const ratio = compressed.width > 0 ? compressed.height / compressed.width : 1;
+      const canonicalH = Math.min(260, Math.max(70, Math.round(PHOTO_CANONICAL_W * ratio)));
+
+      const prevPhoto = (stickers || []).find((s) => s && (s.isPhoto || s.type === 'photo'));
+
+      if (prevPhoto) {
+        // 이미 1장이 첨부되어 있으면 기존 사진을 교체 (1장 제한 엄격 보장)
+        if (prevPhoto.storagePath && prevPhoto.storagePath !== uploaded.storagePath) {
+          deleteDiaryPhotoFromStorage(prevPhoto.storagePath);
+        }
+        const replacedId = prevPhoto.id || `photo-${Date.now()}`;
+        const replacedPhoto = {
+          ...prevPhoto,
+          id: replacedId,
+          type: 'photo',
+          isPhoto: true,
+          category: 'photo',
+          imageUrl: uploaded.imageUrl,
+          storagePath: uploaded.storagePath || '',
+          width: PHOTO_CANONICAL_W,
+          height: canonicalH,
+          layerOrder: getNextLayerOrder(),
+        };
+        setStickers((prev) => [
+          ...prev.filter((s) => !(s && (s.isPhoto || s.type === 'photo'))),
+          replacedPhoto,
+        ]);
+        setSelectedStickerId(replacedId);
+        setSelectedTextId(null);
+        setActiveToolMode('photo');
+        triggerHaptic('light');
+        showToast('사진이 변경되었습니다.');
+      } else {
+        // 신규 사진 추가: 기존 글상자 아래쪽(또는 상단 여백)에 가로 중앙 배치
+        const nonEmptyBlocks = (textBlocks || []).filter((tb) => tb && tb.text && tb.text.trim().length > 0);
+        let targetY = 24;
+        if (nonEmptyBlocks.length > 0) {
+          let maxBottom = 0;
+          nonEmptyBlocks.forEach((tb) => {
+            const taEl = textareaRefs.current?.[tb.id];
+            const elHeightCanonical = taEl
+              ? Math.round((taEl.scrollHeight + 16) / (scaleRatio || 1))
+              : Math.round(((tb.fontSize || 18) * 1.5 * Math.max(2, (tb.text || '').split('\n').length)) + 16);
+            const bottom = (tb.y || 0) + elHeightCanonical;
+            if (bottom > maxBottom) maxBottom = bottom;
+          });
+          targetY = Math.max(24, maxBottom + 16);
+        }
+        const centeredX = Math.max(12, Math.round((CANONICAL_WIDTH - PHOTO_CANONICAL_W) / 2));
+        const newPhotoId = `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const newPhoto = {
+          id: newPhotoId,
+          type: 'photo',
+          isPhoto: true,
+          category: 'photo',
+          imageUrl: uploaded.imageUrl,
+          storagePath: uploaded.storagePath || '',
+          x: centeredX,
+          y: targetY,
+          width: PHOTO_CANONICAL_W,
+          height: canonicalH,
+          rotation: 0,
+          scale: 1,
+          layerOrder: getNextLayerOrder(),
+        };
+        setStickers((prev) => [
+          ...prev.filter((s) => !(s && (s.isPhoto || s.type === 'photo'))),
+          newPhoto,
+        ]);
+        setSelectedStickerId(newPhotoId);
+        setSelectedTextId(null);
+        setActiveToolMode('photo');
+        triggerHaptic('light');
+        showToast('사진이 추가되었습니다. (최대 1장)');
+
+        // 추가된 사진이 스크롤 아래쪽에 있으면 자연스럽게 보이도록 이동
+        setTimeout(() => {
+          const scroller = scrollContainerRef.current;
+          if (scroller) {
+            const photoBottomPx = Math.round((targetY + canonicalH + 40) * (scaleRatio || 1));
+            if (photoBottomPx > scroller.scrollTop + scroller.clientHeight - 130) {
+              scroller.scrollTo({
+                top: Math.max(0, photoBottomPx - scroller.clientHeight + 160),
+                behavior: 'smooth',
+              });
+            }
+          }
+        }, 80);
+      }
+    } catch (err) {
+      console.error('[DiaryPhoto] 사진 처리 오류:', err);
+      showToast('사진을 불러오지 못했습니다. 다시 시도해 주세요.');
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  // 첨부된 사진 삭제 핸들러
+  const handleDeleteExistingPhoto = () => {
+    if (!existingPhoto) return;
+    triggerHaptic('light');
+    deleteSticker(existingPhoto.id);
+    showToast('사진이 삭제되었습니다.');
   };
 
   // 스티커 선택 시 최상단 레이어로 우선순위 승격 (layerOrder 최고값 부여 및 배열 최후미로 이동)
@@ -2944,7 +3112,7 @@ export default function DiaryCanvas({
           const topPx = Math.round((sticker.y || 0) * scaleRatio);
           const isTape = sticker.category === 'tape' || sticker.type === 'tape';
           const isPhoto = sticker.isPhoto || sticker.type === 'photo';
-          const basePixelW = isTape ? 112 : isPhoto ? 140 : 56;
+          const basePixelW = isTape ? 112 : isPhoto ? 168 : 56;
           const scaledPixelW = Math.max(24, Math.round(basePixelW * scaleRatio));
 
           return (
@@ -2965,7 +3133,7 @@ export default function DiaryCanvas({
                 bringStickerToFront(sticker.id);
                 setSelectedStickerId(sticker.id);
                 setSelectedTextId(null);
-                setActiveToolMode('sticker');
+                setActiveToolMode(isPhoto ? 'photo' : 'sticker');
               }}
               style={{
                 left: `${leftPercent}%`,
@@ -3029,7 +3197,7 @@ export default function DiaryCanvas({
               {(() => {
                 const resolvedImg = resolveStickerImage(sticker);
                 if (resolvedImg) {
-                  return (
+                  const imgEl = (
                     <img
                       src={resolvedImg}
                       alt={sticker.label || sticker.category || 'decoration'}
@@ -3040,10 +3208,10 @@ export default function DiaryCanvas({
                         if (isViewMode) return;
                         const naturalW = e.currentTarget.naturalWidth || 1;
                         const naturalH = e.currentTarget.naturalHeight || 1;
-                        const isTape = sticker.category === 'tape' || sticker.type === 'tape';
-                        const isPhoto = sticker.isPhoto || sticker.type === 'photo';
-                        const baseW = isTape ? 112 : isPhoto ? 140 : 56;
-                        const maxH = isTape ? 32 : isPhoto ? 180 : 56;
+                        const isTapeItem = sticker.category === 'tape' || sticker.type === 'tape';
+                        const isPhotoItem = sticker.isPhoto || sticker.type === 'photo';
+                        const baseW = isTapeItem ? 112 : isPhotoItem ? 168 : 56;
+                        const maxH = isTapeItem ? 32 : isPhotoItem ? 260 : 56;
                         const canonicalImgH = Math.min(maxH, Math.round(baseW * (naturalH / naturalW)));
                         if (!sticker.height || Math.abs(sticker.height - canonicalImgH) > 4) {
                           updateSticker(sticker.id, { height: canonicalImgH });
@@ -3054,9 +3222,21 @@ export default function DiaryCanvas({
                         height: 'auto',
                         imageRendering: '-webkit-optimize-contrast',
                       }}
-                      className="object-contain select-none pointer-events-none block"
+                      className={
+                        isPhoto
+                          ? 'diary-photo-img object-contain select-none pointer-events-none block rounded-[4px]'
+                          : 'object-contain select-none pointer-events-none block'
+                      }
                     />
                   );
+                  if (isPhoto) {
+                    return (
+                      <div className="diary-photo-frame bg-white p-1.5 rounded-lg shadow-[0_2px_10px_rgba(0,0,0,0.12)] border border-black/5">
+                        {imgEl}
+                      </div>
+                    );
+                  }
+                  return imgEl;
                 }
                 if (sticker.type === 'tape' || sticker.category === 'tape') {
                   return (
@@ -3163,8 +3343,27 @@ export default function DiaryCanvas({
           className="editor-bottom-toolbar-container absolute bottom-4 left-1/2 transform -translate-x-1/2 z-40 w-[90%] max-w-lg flex flex-col space-y-2 pointer-events-none transition-[bottom] duration-150 ease-out"
         >
         
-        {/* (1) 위쪽 상세 컨트롤 패널 (메뉴하위 툴바: 펜/텍스트/속지 모드일 때 표시) */}
-        {(activeToolMode === 'pen' || activeToolMode === 'text' || activeToolMode === 'paper') && (
+        {/* 숨겨진 사진 촬영 / 사진첩 파일 인풋 (최대 1장) */}
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handlePhotoFileSelected}
+          className="hidden"
+          aria-label="사진 찍기"
+        />
+        <input
+          ref={galleryInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handlePhotoFileSelected}
+          className="hidden"
+          aria-label="사진첩에서 사진 불러오기"
+        />
+
+        {/* (1) 위쪽 상세 컨트롤 패널 (메뉴하위 툴바: 펜/텍스트/사진/속지 모드일 때 표시) */}
+        {(activeToolMode === 'pen' || activeToolMode === 'text' || activeToolMode === 'photo' || activeToolMode === 'paper') && (
         <div className="editor-sub-toolbar pointer-events-auto bg-[#fff] border border-[#FFF] rounded-[20px] p-2 sm:p-2.5 shadow-[0_2px_10px_0_rgba(0,0,0,0.10)] flex flex-col justify-center overflow-visible">
           
           {/* 펜 모드 상세 컨트롤 */}
@@ -3404,6 +3603,87 @@ export default function DiaryCanvas({
             </div>
           )}
 
+          {/* 사진 모드 상세 컨트롤 (v2.0: 사진 찍기 / 사진첩 불러오기, 최대 1장 제한) */}
+          {activeToolMode === 'photo' && (
+            <div className="editor-photo-sub-controls flex flex-col w-full gap-1.5 animate-fadeIn text-xs sm:text-sm">
+              {isUploadingPhoto ? (
+                <div className="w-full py-2 px-3 rounded-xl bg-[#F8F8F8] text-neutral-700 flex items-center justify-center space-x-2 font-medium text-xs">
+                  <Loader2 className="w-4 h-4 animate-spin text-black" />
+                  <span>사진을 불러오는 중...</span>
+                </div>
+              ) : !existingPhoto ? (
+                <div className="flex items-center gap-1.5 w-full">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      cameraInputRef.current?.click();
+                    }}
+                    className="editor-photo-camera-btn flex-1 py-2 px-3 rounded-xl bg-black text-white hover:bg-neutral-800 active:scale-95 transition shadow-2xs flex items-center justify-center space-x-1.5 font-medium text-xs sm:text-sm cursor-pointer"
+                    title="카메라로 사진 찍기"
+                  >
+                    <Camera className="w-4 h-4" strokeWidth={2.2} />
+                    <span>사진 찍기</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      galleryInputRef.current?.click();
+                    }}
+                    className="editor-photo-gallery-btn flex-1 py-2 px-3 rounded-xl bg-[#F8F8F8] text-neutral-900 hover:bg-neutral-200/70 border border-neutral-200/70 active:scale-95 transition flex items-center justify-center space-x-1.5 font-medium text-xs sm:text-sm cursor-pointer"
+                    title="사진첩에서 사진 불러오기"
+                  >
+                    <ImageIcon className="w-4 h-4" strokeWidth={2.2} />
+                    <span>사진첩</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1.5 w-full">
+                  <div className="flex items-center justify-between px-1 text-[11px] text-neutral-500">
+                    <span className="font-semibold text-neutral-700">사진 1/1장 첨부됨</span>
+                    <span>일기당 최대 1장 · 변경 또는 삭제 가능</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 w-full">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        cameraInputRef.current?.click();
+                      }}
+                      className="editor-photo-camera-btn flex-1 py-1.5 px-2.5 rounded-xl bg-[#F8F8F8] text-neutral-800 hover:bg-neutral-200/70 border border-neutral-200/70 active:scale-95 transition flex items-center justify-center space-x-1 font-medium text-xs cursor-pointer"
+                      title="카메라로 사진 교체"
+                    >
+                      <Camera className="w-3.5 h-3.5" strokeWidth={2.2} />
+                      <span>다시 찍기</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        galleryInputRef.current?.click();
+                      }}
+                      className="editor-photo-gallery-btn flex-1 py-1.5 px-2.5 rounded-xl bg-[#F8F8F8] text-neutral-800 hover:bg-neutral-200/70 border border-neutral-200/70 active:scale-95 transition flex items-center justify-center space-x-1 font-medium text-xs cursor-pointer"
+                      title="사진첩에서 사진 교체"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" strokeWidth={2.2} />
+                      <span>사진 변경</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeleteExistingPhoto}
+                      className="editor-photo-delete-btn py-1.5 px-3 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 border border-red-200/60 active:scale-95 transition flex items-center justify-center space-x-1 font-medium text-xs cursor-pointer shrink-0"
+                      title="첨부된 사진 삭제"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" strokeWidth={2.2} />
+                      <span>삭제</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* 속지 모드 상세 컨트롤 */}
           {activeToolMode === 'paper' && (
             <div className="flex items-center justify-between animate-fadeIn text-xs sm:text-sm">
@@ -3429,7 +3709,7 @@ export default function DiaryCanvas({
 
         {/* (2) 아래쪽 아이콘 독 툴박스 (메뉴툴바: 키보드가 활성화되었을 때는 키보드 위 공간 확보를 위해 숨김) */}
         {keyboardOffset <= 0 && (
-          <div className="editor-menu-toolbar pointer-events-auto bg-[#F8F8F8] border border-[#FFF] rounded-[20px] px-6 py-2.5 sm:py-3 shadow-[0_2px_10px_0_rgba(0,0,0,0.10)] flex items-center justify-between animate-fadeIn">
+          <div className="editor-menu-toolbar pointer-events-auto bg-[#F8F8F8] border border-[#FFF] rounded-[20px] px-5 py-2.5 sm:py-3 shadow-[0_2px_10px_0_rgba(0,0,0,0.10)] flex items-center justify-between animate-fadeIn">
             
             {/* 1. 타이핑 아이콘 (Type) */}
             <button
@@ -3472,6 +3752,39 @@ export default function DiaryCanvas({
               title="손글씨/펜"
             >
               <PenTool className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={activeToolMode === 'pen' ? 2.6 : 2} />
+            </button>
+
+            {/* 2.5. 사진 첨부 아이콘 (ImagePlus - 최대 1장) */}
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setSelectedTextId(null);
+                if (activeToolMode === 'photo') {
+                  setActiveToolMode('none');
+                } else {
+                  setActiveToolMode('photo');
+                  if (existingPhoto) {
+                    setSelectedStickerId(existingPhoto.id);
+                  } else {
+                    setSelectedStickerId(null);
+                  }
+                }
+              }}
+              className={`editor-menu-photo-btn relative p-1.5 rounded-full transition-all cursor-pointer ${
+                activeToolMode === 'photo'
+                  ? 'text-black scale-110'
+                  : 'text-neutral-400 hover:text-neutral-700'
+              }`}
+              title={existingPhoto ? '사진 관리 (1/1장)' : '사진 추가 (최대 1장)'}
+            >
+              <ImagePlus className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={activeToolMode === 'photo' ? 2.6 : 2} />
+              {existingPhoto && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-black ring-2 ring-[#F8F8F8]"
+                />
+              )}
             </button>
 
             {/* 3. 스티커 아이콘 (Sparkles) */}
