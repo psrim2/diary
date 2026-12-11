@@ -4,6 +4,7 @@ import { PAPER_STYLES } from '../constants';
 import { normalizeDiaryLayers, buildStrokeBands, StrokeBandCanvas, CANONICAL_WIDTH, CANONICAL_HEIGHT, resolveStickerImage, isEmojiSticker, upgradePresetSvgUrl } from '../utils/canvasLayers';
 import DatePickerModal from './DatePickerModal';
 import { triggerHaptic } from '../utils/haptics';
+import PolaroidPhoto from './PolaroidPhoto';
 import { getKoreanHoliday } from '../utils/holidays';
 
 const MONTH_NAMES_EN = [
@@ -135,9 +136,9 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
 
       hasNonTextContent = true;
       const isPhoto = sticker.isPhoto || sticker.type === 'photo';
-      const defaultH = isPhoto ? 168 : isTape ? 24 : 56;
+      const defaultH = isPhoto ? 220 : isTape ? 24 : 56;
       const baseH = isPhoto
-        ? Math.min(260, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH) + 14
+        ? 220
         : isTape
         ? Math.min(28, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH)
         : Math.min(56, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH);
@@ -696,17 +697,13 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                     if (resolvedImg) {
                       if (isPhotoItem) {
                         return (
-                          <div className="diary-photo-frame bg-white p-1.5 rounded-lg shadow-[0_2px_10px_rgba(0,0,0,0.12)] border border-black/5">
-                            <img
-                              src={resolvedImg}
-                              alt=""
-                              draggable={false}
-                              style={{
-                                imageRendering: '-webkit-optimize-contrast',
-                              }}
-                              className="diary-photo-img w-[168px] h-auto object-contain select-none block rounded-[4px]"
-                            />
-                          </div>
+                          <PolaroidPhoto
+                            src={resolvedImg}
+                            caption={sticker.caption || ''}
+                            fallbackDate={diary?.date || ''}
+                            photoWidthPx={168}
+                            scaleRatio={1}
+                          />
                         );
                       }
                       return (

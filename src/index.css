@@ -346,3 +346,55 @@ canvas {
   animation: monthSlideInLeft 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
 }
 
+/* ==============================================================================
+ * 폴라로이드 사진 프레임 & 빈티지 필름 필터 (v2.0)
+ * ============================================================================== */
+.diary-photo-polaroid {
+  background-color: #FAF8F5;
+  border: 1px solid rgba(226, 218, 205, 0.78);
+  border-radius: 3px;
+  box-shadow:
+    0 6px 16px rgba(38, 30, 20, 0.14),
+    0 2px 5px rgba(38, 30, 20, 0.08);
+  box-sizing: border-box;
+}
+
+.diary-photo-window {
+  border-radius: 1.5px;
+  box-shadow:
+    inset 0 0 0 1px rgba(40, 32, 22, 0.07),
+    inset 0 1px 3px rgba(30, 22, 14, 0.12);
+}
+
+/* 빈티지 색감 필터: 대비 살짝 낮춤 + 따뜻한 세피아/옐로우 틴트 */
+.diary-photo-img {
+  filter: contrast(0.90) saturate(0.86) sepia(0.20) brightness(1.03);
+}
+
+/* 따뜻한 옐로우/크림 필름 틴트 워시 */
+.diary-photo-tint {
+  background: linear-gradient(
+    140deg,
+    rgba(255, 240, 205, 0.18) 0%,
+    rgba(255, 226, 174, 0.10) 100%
+  );
+  mix-blend-mode: multiply;
+}
+
+/* 가장자리 부드러운 비네팅 */
+.diary-photo-vignette {
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(0, 0, 0, 0) 52%,
+    rgba(36, 25, 14, 0.28) 100%
+  );
+}
+
+/* 미세한 아날로그 필름 그레인(노이즈) */
+.diary-photo-grain {
+  opacity: 0.16;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 140px 140px;
+}
+

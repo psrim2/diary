@@ -47,7 +47,13 @@ import StickerPalette from './StickerPalette';
 import PaperSelectModal from './PaperSelectModal';
 import DatePickerModal from './DatePickerModal';
 import RepStickerFullscreenModal from './RepStickerFullscreenModal';
+import PolaroidPhoto, { formatPolaroidDate } from './PolaroidPhoto';
 import { triggerHaptic } from '../utils/haptics';
+
+function getRandomPolaroidRotation() {
+  const angles = [-2, -1.7, -1.4, -1.1, -0.8, 0.8, 1.1, 1.4, 1.7, 2];
+  return angles[Math.floor(Math.random() * angles.length)];
+}
 
 function isImageAsset(val) {
   if (typeof val !== 'string') return false;
@@ -284,21 +290,13 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
               >
                 {resolvedImg ? (
                   isPhoto ? (
-                    <div className="diary-photo-frame bg-white p-1.5 rounded-lg shadow-[0_2px_10px_rgba(0,0,0,0.12)] border border-black/5">
-                      <img
-                        src={resolvedImg}
-                        alt=""
-                        draggable={false}
-                        decoding="sync"
-                        loading="eager"
-                        style={{
-                          width: `${scaledPixelW}px`,
-                          height: 'auto',
-                          imageRendering: '-webkit-optimize-contrast',
-                        }}
-                        className="diary-photo-img object-contain select-none pointer-events-none block rounded-[4px]"
-                      />
-                    </div>
+                    <PolaroidPhoto
+                      src={resolvedImg}
+                      caption={sticker.caption || ''}
+                      fallbackDate={diary?.date || ''}
+                      photoWidthPx={scaledPixelW}
+                      scaleRatio={scaleRatio}
+                    />
                   ) : (
                     <img
                       src={resolvedImg}
@@ -1678,9 +1676,9 @@ export default function DiaryCanvas({
       const compressed = await compressDiaryPhoto(file);
       const uploaded = await uploadDiaryPhoto(user?.uid, compressed.blob, compressed.dataUrl);
 
-      const PHOTO_CANONICAL_W = 168;
-      const ratio = compressed.width > 0 ? compressed.height / compressed.width : 1;
-      const canonicalH = Math.min(260, Math.max(70, Math.round(PHOTO_CANONICAL_W * ratio)));
+      const PHOTO_INNER_W = 168;
+      const PHOTO_OUTER_W = 184; // 168 + 좌우 패딩 16 (비율 약 1 : 1.2)
+      const PHOTO_OUTER_H = 220; // 8 + 168 + 하단 여백 44
 
       const prevPhoto = (stickers || []).find((s) => s && (s.isPhoto || s.type === 'photo'));
 
@@ -1698,8 +1696,12 @@ export default function DiaryCanvas({
           category: 'photo',
           imageUrl: uploaded.imageUrl,
           storagePath: uploaded.storagePath || '',
-          width: PHOTO_CANONICAL_W,
-          height: canonicalH,
+          width: PHOTO_OUTER_W,
+          height: PHOTO_OUTER_H,
+          rotation: typeof prevPhoto.rotation === 'number' && prevPhoto.rotation !== 0
+            ? prevPhoto.rotation
+            : getRandomPolaroidRotation(),
+          caption: prevPhoto.caption || '',
           layerOrder: getNextLayerOrder(),
         };
         setStickers((prev) => [
@@ -1710,9 +1712,9 @@ export default function DiaryCanvas({
         setSelectedTextId(null);
         setActiveToolMode('photo');
         triggerHaptic('light');
-        showToast('사진이 변경되었습니다.');
+        showToast('폴라로이드 사진이 변경되었습니다.');
       } else {
-        // 신규 사진 추가: 기존 글상자 아래쪽(또는 상단 여백)에 가로 중앙 배치
+        // 신규 사진 추가: 기존 글상자 아래쪽(또는 상단 여백)에 가로 중앙 배치 + -2도~2도 랜덤 회전
         const nonEmptyBlocks = (textBlocks || []).filter((tb) => tb && tb.text && tb.text.trim().length > 0);
         let targetY = 24;
         if (nonEmptyBlocks.length > 0) {
@@ -1727,7 +1729,7 @@ export default function DiaryCanvas({
           });
           targetY = Math.max(24, maxBottom + 16);
         }
-        const centeredX = Math.max(12, Math.round((CANONICAL_WIDTH - PHOTO_CANONICAL_W) / 2));
+        const centeredX = Math.max(12, Math.round((CANONICAL_WIDTH - PHOTO_OUTER_W) / 2));
         const newPhotoId = `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const newPhoto = {
           id: newPhotoId,
@@ -1738,10 +1740,11 @@ export default function DiaryCanvas({
           storagePath: uploaded.storagePath || '',
           x: centeredX,
           y: targetY,
-          width: PHOTO_CANONICAL_W,
-          height: canonicalH,
-          rotation: 0,
+          width: PHOTO_OUTER_W,
+          height: PHOTO_OUTER_H,
+          rotation: getRandomPolaroidRotation(),
           scale: 1,
+          caption: '',
           layerOrder: getNextLayerOrder(),
         };
         setStickers((prev) => [
@@ -1752,13 +1755,13 @@ export default function DiaryCanvas({
         setSelectedTextId(null);
         setActiveToolMode('photo');
         triggerHaptic('light');
-        showToast('사진이 추가되었습니다. (최대 1장)');
+        showToast('폴라로이드 사진이 추가되었습니다. (최대 1장)');
 
         // 추가된 사진이 스크롤 아래쪽에 있으면 자연스럽게 보이도록 이동
         setTimeout(() => {
           const scroller = scrollContainerRef.current;
           if (scroller) {
-            const photoBottomPx = Math.round((targetY + canonicalH + 40) * (scaleRatio || 1));
+            const photoBottomPx = Math.round((targetY + PHOTO_OUTER_H + 40) * (scaleRatio || 1));
             if (photoBottomPx > scroller.scrollTop + scroller.clientHeight - 130) {
               scroller.scrollTo({
                 top: Math.max(0, photoBottomPx - scroller.clientHeight + 160),
@@ -3197,7 +3200,19 @@ export default function DiaryCanvas({
               {(() => {
                 const resolvedImg = resolveStickerImage(sticker);
                 if (resolvedImg) {
-                  const imgEl = (
+                  if (isPhoto) {
+                    return (
+                      <PolaroidPhoto
+                        src={resolvedImg}
+                        caption={sticker.caption || ''}
+                        fallbackDate={activeDate}
+                        photoWidthPx={scaledPixelW}
+                        scaleRatio={scaleRatio}
+                        alt={sticker.label || '일기 폴라로이드 사진'}
+                      />
+                    );
+                  }
+                  return (
                     <img
                       src={resolvedImg}
                       alt={sticker.label || sticker.category || 'decoration'}
@@ -3209,9 +3224,8 @@ export default function DiaryCanvas({
                         const naturalW = e.currentTarget.naturalWidth || 1;
                         const naturalH = e.currentTarget.naturalHeight || 1;
                         const isTapeItem = sticker.category === 'tape' || sticker.type === 'tape';
-                        const isPhotoItem = sticker.isPhoto || sticker.type === 'photo';
-                        const baseW = isTapeItem ? 112 : isPhotoItem ? 168 : 56;
-                        const maxH = isTapeItem ? 32 : isPhotoItem ? 260 : 56;
+                        const baseW = isTapeItem ? 112 : 56;
+                        const maxH = isTapeItem ? 32 : 56;
                         const canonicalImgH = Math.min(maxH, Math.round(baseW * (naturalH / naturalW)));
                         if (!sticker.height || Math.abs(sticker.height - canonicalImgH) > 4) {
                           updateSticker(sticker.id, { height: canonicalImgH });
@@ -3222,21 +3236,9 @@ export default function DiaryCanvas({
                         height: 'auto',
                         imageRendering: '-webkit-optimize-contrast',
                       }}
-                      className={
-                        isPhoto
-                          ? 'diary-photo-img object-contain select-none pointer-events-none block rounded-[4px]'
-                          : 'object-contain select-none pointer-events-none block'
-                      }
+                      className="object-contain select-none pointer-events-none block"
                     />
                   );
-                  if (isPhoto) {
-                    return (
-                      <div className="diary-photo-frame bg-white p-1.5 rounded-lg shadow-[0_2px_10px_rgba(0,0,0,0.12)] border border-black/5">
-                        {imgEl}
-                      </div>
-                    );
-                  }
-                  return imgEl;
                 }
                 if (sticker.type === 'tape' || sticker.category === 'tape') {
                   return (
@@ -3644,6 +3646,15 @@ export default function DiaryCanvas({
                     <span className="font-semibold text-neutral-700">사진 1/1장 첨부됨</span>
                     <span>일기당 최대 1장 · 변경 또는 삭제 가능</span>
                   </div>
+                  {/* 폴라로이드 하단 여백 한 줄 메모 입력 (비워두면 해당 일기 날짜 자동 표기) */}
+                  <input
+                    type="text"
+                    value={existingPhoto.caption || ''}
+                    onChange={(e) => updateSticker(existingPhoto.id, { caption: e.target.value })}
+                    maxLength={24}
+                    placeholder={`폴라로이드 한 줄 메모 (기본: ${formatPolaroidDate(activeDate)})`}
+                    className="editor-photo-caption-input w-full bg-[#F8F8F8] border border-neutral-200/80 rounded-xl px-3 py-1.5 text-xs text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-400"
+                  />
                   <div className="flex items-center gap-1.5 w-full">
                     <button
                       type="button"
