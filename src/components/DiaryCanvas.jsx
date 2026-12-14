@@ -51,6 +51,7 @@ import PolaroidPhoto, {
   POLAROID_OUTER_CANONICAL_W,
   POLAROID_OUTER_CANONICAL_H,
   POLAROID_CENTERED_CANONICAL_X,
+  normalizePhotoLayout,
 } from './PolaroidPhoto';
 import { triggerHaptic } from '../utils/haptics';
 
@@ -263,15 +264,13 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
 
           {/* 스티커 (본문 캔버스와 100% 동일한 좌표, 패딩 p-0, 너비 및 비율 적용하여 스와이프 시 덜컥거림 및 사이즈 불일치 원천 제거) */}
           {(normalized.stickers || []).filter(Boolean).map((sticker, idx) => {
-            const stickerScale = sticker.scale || 1;
-            const stickerRotation = sticker.rotation || 0;
-            const stickerZIndex = typeof sticker.layerOrder === 'number' ? sticker.layerOrder : idx + 1;
             const isTape = sticker.category === 'tape' || sticker.type === 'tape';
             const isPhoto = sticker.isPhoto || sticker.type === 'photo';
-            const effectiveX =
-              isPhoto && stickerScale === 1 && ((sticker.x || 0) === 0 || (sticker.width || 0) !== POLAROID_OUTER_CANONICAL_W)
-                ? POLAROID_CENTERED_CANONICAL_X
-                : (sticker.x || 0);
+            const photoLayout = isPhoto ? normalizePhotoLayout(sticker, CANONICAL_WIDTH) : null;
+            const stickerScale = isPhoto ? photoLayout.effectiveScale : (sticker.scale || 1);
+            const stickerRotation = sticker.rotation || 0;
+            const stickerZIndex = typeof sticker.layerOrder === 'number' ? sticker.layerOrder : idx + 1;
+            const effectiveX = isPhoto ? photoLayout.effectiveX : (sticker.x || 0);
             const leftPercent = (effectiveX / CANONICAL_WIDTH) * 100;
             const topPx = Math.round((sticker.y || 0) * scaleRatio);
             const basePixelW = isTape ? 112 : isPhoto ? POLAROID_OUTER_CANONICAL_W : 56;
@@ -732,7 +731,9 @@ export default function DiaryCanvas({
       if (!s) return;
       const isTape = s.category === 'tape' || s.type === 'tape';
       const isPhoto = s.isPhoto || s.type === 'photo';
-      const approxH = (isPhoto ? POLAROID_OUTER_CANONICAL_H : (s.height || (isTape ? 32 : 60))) * (s.scale || 1);
+      const approxH = isPhoto
+        ? normalizePhotoLayout(s, CANONICAL_WIDTH).renderedH
+        : (s.height || (isTape ? 32 : 60)) * (s.scale || 1);
       const bottom = ((s.y || 0) + approxH) * scaleRatio;
       if (bottom > maxY) maxY = bottom;
     });
@@ -1563,7 +1564,30 @@ export default function DiaryCanvas({
 
   // 텍스트 블록 생성 (드로잉이 있다면 드로잉이 끝나는 Y축 시점에 생성, 기본 폰트: 16px, 가로: 100%)
   const handleAddTextBlock = () => {
-    // 0) 이미 내용이 미입력된 빈 글상자가 있다면 새로 아래에 만들지 않고 기존 빈 글상자 위치(동일 위치) 유지 및 포커스
+    const sRatio = scaleRatioRef.current || scaleRatio || 1;
+    const canvasRect = canvasContainerRef.current?.getBoundingClientRect() || null;
+
+    // 0-1) 첨부된 폴라로이드 사진의 바닥 Y 좌표 계산 (사진이 있는 경우 새 글상자는 반드시 사진 아래에 배치)
+    let maxPhotoBottomY = 0;
+    const photoStickers = (stickers || []).filter((s) => s && (s.isPhoto || s.type === 'photo'));
+    if (photoStickers.length > 0) {
+      const domPhotoEl = canvasContainerRef.current?.querySelector('.canvas-sticker-category-photo');
+      if (domPhotoEl && canvasRect) {
+        const photoRect = domPhotoEl.getBoundingClientRect();
+        if (photoRect.height > 0) {
+          maxPhotoBottomY = Math.max(maxPhotoBottomY, (photoRect.bottom - canvasRect.top) / sRatio);
+        }
+      }
+      photoStickers.forEach((p) => {
+        const layout = normalizePhotoLayout(p, CANONICAL_WIDTH);
+        const estBottom = (p.y || 0) + layout.renderedH;
+        if (estBottom > maxPhotoBottomY) {
+          maxPhotoBottomY = estBottom;
+        }
+      });
+    }
+
+    // 0) 이미 내용이 미입력된 빈 글상자가 있다면 재사용하되, 사진 위에 겹쳐 있다면 사진 아래로 이동 후 포커스
     const selectedBlock = textBlocks.find(tb => tb.id === selectedTextId);
     const isSelectedEmpty = selectedBlock && (!selectedBlock.text || selectedBlock.text.trim().length === 0);
 
@@ -1578,15 +1602,26 @@ export default function DiaryCanvas({
         tb => tb.id === existingEmptyBlock.id || (tb.text && tb.text.trim().length > 0)
       );
       const nextColor = penColor && existingEmptyBlock.color !== penColor ? penColor : existingEmptyBlock.color;
+      const minBelowPhotoY = maxPhotoBottomY > 0 ? Math.ceil(maxPhotoBottomY + 14) : 0;
+      const resolvedEmptyY =
+        minBelowPhotoY > 0 && (existingEmptyBlock.y || 0) < minBelowPhotoY
+          ? minBelowPhotoY
+          : existingEmptyBlock.y;
+
+      const nextBlocks = cleanedBlocks.map((tb) =>
+        tb.id === existingEmptyBlock.id ? { ...tb, color: nextColor, y: resolvedEmptyY } : tb
+      );
+      textBlocksRef.current = nextBlocks;
+      selectedTextIdRef.current = existingEmptyBlock.id;
 
       // flushSync로 DOM 업데이트를 동기 완료한 직후 즉시 focus() 호출 (iOS Safari/모바일 가상 키보드 즉시 활성화 보장)
       flushSync(() => {
-        if (cleanedBlocks.length !== textBlocks.length || nextColor !== existingEmptyBlock.color) {
-          setTextBlocks(
-            cleanedBlocks.map((tb) =>
-              tb.id === existingEmptyBlock.id ? { ...tb, color: nextColor } : tb
-            )
-          );
+        if (
+          cleanedBlocks.length !== textBlocks.length ||
+          nextColor !== existingEmptyBlock.color ||
+          resolvedEmptyY !== existingEmptyBlock.y
+        ) {
+          setTextBlocks(nextBlocks);
         }
         setSelectedTextId(existingEmptyBlock.id);
         setSelectedStickerId(null);
@@ -1602,8 +1637,10 @@ export default function DiaryCanvas({
         } catch {}
       }
 
-      setTimeout(() => ensureTextBlockVisible(existingEmptyBlock.id), 60);
+      ensureTextBlockVisible(existingEmptyBlock.id);
+      setTimeout(() => ensureTextBlockVisible(existingEmptyBlock.id), 80);
       setTimeout(() => ensureTextBlockVisible(existingEmptyBlock.id), 250);
+      setTimeout(() => ensureTextBlockVisible(existingEmptyBlock.id), 450);
       return;
     }
 
@@ -1621,8 +1658,6 @@ export default function DiaryCanvas({
 
     // 2) 내용이 있는 기존 텍스트 블록들의 실제 렌더링된 바닥 Y 좌표 계산 (여러 줄·자동 줄바꿈 겹침 완전 방지)
     const nonEmptyBlocks = textBlocks.filter((tb) => tb.text && tb.text.trim().length > 0);
-    const sRatio = scaleRatioRef.current || scaleRatio || 1;
-    const canvasRect = canvasContainerRef.current?.getBoundingClientRect() || null;
     let maxTextBottomY = 0;
 
     nonEmptyBlocks.forEach((tb) => {
@@ -1674,6 +1709,10 @@ export default function DiaryCanvas({
         newY = 6;
       }
     }
+    // 사진이 있는 경우 새로운 글상자는 반드시 사진 아래에 배치
+    if (maxPhotoBottomY > 0) {
+      newY = Math.max(newY, Math.ceil(maxPhotoBottomY + 14));
+    }
 
     const newId = `t-${Date.now()}`;
     const resolvedFontFamily = editorPrefs?.defaultFontFamily || "'Paperlogy', sans-serif";
@@ -1697,10 +1736,14 @@ export default function DiaryCanvas({
       layerOrder: getNextLayerOrder(),
     };
     newlyCreatedBlockIdRef.current = newId;
+    const nextTextBlocks = [...textBlocks.filter(tb => tb.text && tb.text.trim().length > 0), newBlock];
+    textBlocksRef.current = nextTextBlocks;
+    selectedTextIdRef.current = newId;
+
     // flushSync로 새 textarea를 사용자 클릭 제스처 스택 안에서 즉시 DOM에 마운트하고 동기 focus() 호출
     // -> iOS Safari/PWA 및 모바일 브라우저에서 1회 클릭만으로 가상 키보드 즉시 활성화
     flushSync(() => {
-      setTextBlocks(prev => [...prev.filter(tb => tb.text && tb.text.trim().length > 0), newBlock]);
+      setTextBlocks(nextTextBlocks);
       setSelectedTextId(newId);
       setSelectedStickerId(null);
       setActiveToolMode('text');
@@ -1718,9 +1761,11 @@ export default function DiaryCanvas({
       window.scrollTo(0, 0);
     }
 
-    // 새로 생성된 글상자가 키보드나 하단 툴바 뒤에 가려지지 않도록 안전 가시 영역으로 자동 스크롤
-    setTimeout(() => ensureTextBlockVisible(newId), 60);
+    // 새로 생성된 글상자(사진 아래 포함)가 키보드나 하단 툴바 뒤에 가려지지 않도록 자동 스크롤
+    ensureTextBlockVisible(newId);
+    setTimeout(() => ensureTextBlockVisible(newId), 80);
     setTimeout(() => ensureTextBlockVisible(newId), 250);
+    setTimeout(() => ensureTextBlockVisible(newId), 450);
   };
 
   const updateTextBlock = (id, fields) => {
@@ -2003,17 +2048,23 @@ export default function DiaryCanvas({
     const startAngle = Math.atan2(clientY - centerY, clientX - centerX) * (180 / Math.PI);
     const startDist = Math.max(12, Math.hypot(clientX - centerX, clientY - centerY));
 
+    const isPhotoItem = itemType !== 'text' && Boolean(item?.isPhoto || item?.type === 'photo');
+    const resolvedOrigScale = isPhotoItem
+      ? normalizePhotoLayout(item, CANONICAL_WIDTH).effectiveScale
+      : (item.scale || 1);
+
     setDraggingItem(null);
     setTransformingItem({
       mode, // 'rotate' | 'resize'
       itemType, // 'sticker' | 'text'
+      isPhoto: isPhotoItem,
       id: item.id,
       centerX,
       centerY,
       startAngle,
       startDist,
       origRotation: item.rotation || 0,
-      origScale: item.scale || 1,
+      origScale: resolvedOrigScale,
     });
 
     if (itemType === 'text') {
@@ -2023,7 +2074,7 @@ export default function DiaryCanvas({
     } else {
       setSelectedStickerId(item.id);
       setSelectedTextId(null);
-      setActiveToolMode('sticker');
+      setActiveToolMode(isPhotoItem ? 'photo' : 'sticker');
     }
   };
 
@@ -2079,12 +2130,19 @@ export default function DiaryCanvas({
             clientY - transformingItem.centerY
           );
           const ratio = currentDist / transformingItem.startDist;
+          const maxScaleAllowed = transformingItem.isPhoto ? 1.0 : 4.0;
           const newScale = Math.min(
-            4.0,
+            maxScaleAllowed,
             Math.max(0.35, Number((transformingItem.origScale * ratio).toFixed(2)))
           );
           if (transformingItem.itemType === 'text') {
             updateTextBlock(transformingItem.id, { scale: newScale });
+          } else if (transformingItem.isPhoto) {
+            updateSticker(transformingItem.id, {
+              scale: newScale,
+              width: POLAROID_OUTER_CANONICAL_W,
+              height: POLAROID_OUTER_CANONICAL_H,
+            });
           } else {
             updateSticker(transformingItem.id, { scale: newScale });
           }
@@ -3231,17 +3289,15 @@ export default function DiaryCanvas({
         {/* (3) 스티커 / 꾸미기 에셋 레이어 (만들어진 순서 layerOrder 기준 zIndex 적용) */}
         {((isViewMode ? activeStickers : stickers) || []).filter(Boolean).map((sticker, idx) => {
           const isSelected = selectedStickerId === sticker.id;
-          const stickerScale = sticker.scale || 1;
+          const isTape = sticker.category === 'tape' || sticker.type === 'tape';
+          const isPhoto = sticker.isPhoto || sticker.type === 'photo';
+          const photoLayout = isPhoto ? normalizePhotoLayout(sticker, CANONICAL_WIDTH) : null;
+          const stickerScale = isPhoto ? photoLayout.effectiveScale : (sticker.scale || 1);
           const stickerRotation = sticker.rotation || 0;
           const invScale = 1 / stickerScale;
           const stickerZIndex = typeof sticker.layerOrder === 'number' ? sticker.layerOrder : idx + 1;
 
-          const isTape = sticker.category === 'tape' || sticker.type === 'tape';
-          const isPhoto = sticker.isPhoto || sticker.type === 'photo';
-          const effectiveX =
-            isPhoto && stickerScale === 1 && ((sticker.x || 0) === 0 || (sticker.width || 0) !== POLAROID_OUTER_CANONICAL_W)
-              ? POLAROID_CENTERED_CANONICAL_X
-              : (sticker.x || 0);
+          const effectiveX = isPhoto ? photoLayout.effectiveX : (sticker.x || 0);
           const leftPercent = (effectiveX / CANONICAL_WIDTH) * 100;
           const topPx = Math.round((sticker.y || 0) * scaleRatio);
           const basePixelW = isTape ? 112 : isPhoto ? POLAROID_OUTER_CANONICAL_W : 56;

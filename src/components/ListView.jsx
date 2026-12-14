@@ -7,7 +7,7 @@ import { triggerHaptic } from '../utils/haptics';
 import PolaroidPhoto, {
   POLAROID_OUTER_CANONICAL_W,
   POLAROID_OUTER_CANONICAL_H,
-  POLAROID_CENTERED_CANONICAL_X,
+  normalizePhotoLayout,
 } from './PolaroidPhoto';
 import { getKoreanHoliday } from '../utils/holidays';
 
@@ -140,13 +140,14 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
 
       hasNonTextContent = true;
       const isPhoto = sticker.isPhoto || sticker.type === 'photo';
+      const photoLayout = isPhoto ? normalizePhotoLayout(sticker, 360) : null;
       const defaultH = isPhoto ? POLAROID_OUTER_CANONICAL_H : isTape ? 24 : 56;
       const baseH = isPhoto
         ? POLAROID_OUTER_CANONICAL_H
         : isTape
         ? Math.min(28, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH)
         : Math.min(56, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH);
-      const scale = sticker.scale || 1;
+      const scale = isPhoto ? photoLayout.effectiveScale : (sticker.scale || 1);
       // transform-origin: center center 확대이므로 실제 시각적 상단/하단 좌표 계산
       const visualTop = (sticker.y || 0) + (baseH - baseH * scale) / 2;
       const bottom = (sticker.y || 0) + (baseH + baseH * scale) / 2;
@@ -681,21 +682,20 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                 )}
 
               {/* 스티커 & 꾸미기 에셋 (작성 화면과 100% 동일한 절대 위치와 크기) */}
-              {(normalizedLayers.stickers || []).filter(Boolean).map((sticker, idx) => (
+              {(normalizedLayers.stickers || []).filter(Boolean).map((sticker, idx) => {
+                const isPhotoCard = sticker.isPhoto || sticker.type === 'photo';
+                const photoCardLayout = isPhotoCard ? normalizePhotoLayout(sticker, 360) : null;
+                const cardLeftX = isPhotoCard ? photoCardLayout.effectiveX : (sticker.x || 0);
+                const cardScale = isPhotoCard ? photoCardLayout.effectiveScale : (sticker.scale || 1);
+                return (
                 <div
                   key={sticker.id || `st-${idx}`}
                   style={{
                     position: 'absolute',
-                    left: `${
-                      (sticker.isPhoto || sticker.type === 'photo') &&
-                      (sticker.scale || 1) === 1 &&
-                      ((sticker.x || 0) === 0 || (sticker.width || 0) !== POLAROID_OUTER_CANONICAL_W)
-                        ? POLAROID_CENTERED_CANONICAL_X
-                        : (sticker.x || 0)
-                    }px`,
+                    left: `${cardLeftX}px`,
                     top: `${sticker.y || 0}px`,
                     zIndex: typeof sticker.layerOrder === 'number' ? sticker.layerOrder : idx + 1,
-                    transform: `rotate(${sticker.rotation || 0}deg) scale(${sticker.scale || 1})`,
+                    transform: `rotate(${sticker.rotation || 0}deg) scale(${cardScale})`,
                     transformOrigin: 'center center',
                     transformBox: 'fill-box',
                   }}
@@ -767,7 +767,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                     return null;
                   })()}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
