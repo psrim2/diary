@@ -1,13 +1,21 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'react';
 import Header from './components/Header';
 import CalendarView from './components/CalendarView';
 import ListView from './components/ListView';
 import DiaryCanvas from './components/DiaryCanvas';
-import AdminPage from './components/AdminPage';
-import YearlyCalendarModal from './components/YearlyCalendarModal';
 import { INITIAL_DIARIES, DEFAULT_EDITOR_PREFS } from './constants';
 import { resolveStickerImage, upgradePresetSvgUrl } from './utils/canvasLayers';
+import {
+  loadDiariesFromIndexedDB,
+  saveDiariesToIndexedDB,
+  clearDiariesFromIndexedDB,
+  saveFastBootDiariesToLocalStorage,
+} from './utils/localDiaryDb';
 import { triggerHaptic } from './utils/haptics';
+
+// 초기 부팅 번들 경량화: 관리자 페이지 & 연간 달력 모달은 필요 시 지연 로딩
+const AdminPage = lazy(() => import('./components/AdminPage'));
+const YearlyCalendarModal = lazy(() => import('./components/YearlyCalendarModal'));
 import {
   loginWithGoogle,
   handleRedirectLoginResult,
@@ -38,6 +46,24 @@ function getTodayDateStr() {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+function parseDiaryTimestampMs(val) {
+  if (!val) return 0;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (typeof val === 'string') {
+    const t = new Date(val).getTime();
+    return Number.isFinite(t) ? t : 0;
+  }
+  if (typeof val === 'object') {
+    if (typeof val.toMillis === 'function') return val.toMillis();
+    if (typeof val.seconds === 'number') return val.seconds * 1000;
+  }
+  return 0;
+}
+
+function hasDeferredImages(diary) {
+  return Array.isArray(diary?.stickers) && diary.stickers.some((s) => s?._deferredLocalImage);
+}
+
 // 날짜별 단일 일기 원칙: 동일한 날짜(YYYY-MM-DD)를 가진 중복 일기를 1개로 병합/정리 (최신 수정본 updatedAt 우선)
 function deduplicateDiariesByDate(diaryList) {
   if (!Array.isArray(diaryList)) return [];
@@ -49,25 +75,37 @@ function deduplicateDiariesByDate(diaryList) {
     if (!existing) {
       map.set(dateKey, diary);
     } else {
-      const existingTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
-      const currentTime = new Date(diary.updatedAt || diary.createdAt || 0).getTime();
+      const existingDeferred = hasDeferredImages(existing);
+      const currentDeferred = hasDeferredImages(diary);
 
-      if (currentTime > existingTime) {
+      const existingTime = parseDiaryTimestampMs(existing.updatedAt || existing.createdAt);
+      const currentTime = parseDiaryTimestampMs(diary.updatedAt || diary.createdAt);
+
+      if (currentTime > existingTime && !(currentDeferred && !existingDeferred)) {
         map.set(dateKey, diary);
-      } else if (currentTime < existingTime) {
+      } else if (existingTime > currentTime && !(existingDeferred && !currentDeferred)) {
         // 기존 문서가 더 최신이므로 유지
+      } else if (existingDeferred && !currentDeferred) {
+        // Fast-Boot 경량 스냅샷보다 원본 이미지가 포함된 IndexedDB/클라우드 문서를 우선 채택
+        map.set(dateKey, diary);
+      } else if (!existingDeferred && currentDeferred) {
+        // 기존 원본 문서 유지
       } else {
         // 타임스탬프가 동일하거나 없는 경우 컨텐츠 점수 기준 비교
+        const existingPhotoScore = (existing.stickers || []).filter((s) => s?.imageUrl?.length > 100).length * 20;
+        const currentPhotoScore = (diary.stickers || []).filter((s) => s?.imageUrl?.length > 100).length * 20;
         const existingScore =
           (existing.textBlocks?.length || 0) * 10 +
           (existing.strokes?.length || 0) * 2 +
           (existing.stickers?.length || 0) * 5 +
+          existingPhotoScore +
           (existing.weather ? 2 : 0) +
           (existing.summary ? 5 : 0);
         const currentScore =
           (diary.textBlocks?.length || 0) * 10 +
           (diary.strokes?.length || 0) * 2 +
           (diary.stickers?.length || 0) * 5 +
+          currentPhotoScore +
           (diary.weather ? 2 : 0) +
           (diary.summary ? 5 : 0);
 
@@ -85,15 +123,13 @@ function deduplicateDiariesByDate(diaryList) {
 // 클라우드와 로컬 일기 목록 스마트 병합 (로컬 최신 작성본 보존 및 유실 방지)
 function mergeCloudWithLocalDiaries(cloudDiaries = [], localDiaries = []) {
   if (!Array.isArray(localDiaries) || localDiaries.length === 0) {
-    try {
-      localStorage.setItem('analog_diaries', JSON.stringify(cloudDiaries || []));
-    } catch (e) {}
+    saveFastBootDiariesToLocalStorage(cloudDiaries || []);
+    saveDiariesToIndexedDB(cloudDiaries || []);
     return cloudDiaries || [];
   }
   const merged = deduplicateDiariesByDate([...(localDiaries || []), ...(cloudDiaries || [])]);
-  try {
-    localStorage.setItem('analog_diaries', JSON.stringify(merged));
-  } catch (e) {}
+  saveFastBootDiariesToLocalStorage(merged);
+  saveDiariesToIndexedDB(merged);
   return merged;
 }
 
@@ -122,8 +158,12 @@ class ErrorBoundary extends React.Component {
       localStorage.removeItem('analog_diaries');
       localStorage.removeItem('analog_diary_entries');
       localStorage.removeItem('analog_diary_auth_user');
+      clearDiariesFromIndexedDB().finally(() => {
+        window.location.reload();
+      });
+    } catch (e) {
       window.location.reload();
-    } catch (e) {}
+    }
   };
 
   render() {
@@ -218,9 +258,19 @@ export default function App() {
     }
   };
 
-  // 독립된 관리자 페이지 (URL 직접 입력, #admin 해시, 사이드 메뉴 바로가기 모두 지원)
+  // 독립된 관리자 페이지 (URL 직접 입력, #admin 해시, 사이드 메뉴 바로가기 모두 지원 - Lazy Loading)
   if (isAdminView) {
-    return <AdminPage onBack={handleCloseAdmin} />;
+    return (
+      <Suspense
+        fallback={
+          <div className="w-full h-[100dvh] flex items-center justify-center app-paper-bg text-neutral-500 text-xs font-medium">
+            관리자 페이지 불러오는 중...
+          </div>
+        }
+      >
+        <AdminPage onBack={handleCloseAdmin} />
+      </Suspense>
+    );
   }
 
   return (
@@ -388,43 +438,34 @@ function DiaryMainApp({ onOpenAdmin }) {
     diariesRef.current = diaries;
   }, [diaries]);
 
-  // 로컬스토리지 동기화 (오프라인 캐시 역할 겸용 & QuotaExceededError 완벽 방어)
+  // 앱 시작 직후 IndexedDB에서 사진 포함 전체 일기 초고속 복원 (~15ms, 네트워크/인증 대기 없음)
+  const hasHydratedIdbRef = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    loadDiariesFromIndexedDB().then((idbDiaries) => {
+      hasHydratedIdbRef.current = true;
+      if (cancelled || !Array.isArray(idbDiaries) || idbDiaries.length === 0) return;
+      const sanitized = sanitizeCloudDiaries(idbDiaries);
+      if (sanitized.length === 0) return;
+      setDiaries((prev) => {
+        if (!Array.isArray(prev) || prev.length === 0) {
+          return sanitized;
+        }
+        return deduplicateDiariesByDate([...prev, ...sanitized]);
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 오프라인 듀얼 캐시 동기화 (IndexedDB 전체 원본 + localStorage 0ms Fast-Boot 스냅샷)
   useEffect(() => {
     if (!diaries) return;
-    try {
-      localStorage.setItem('analog_diaries', JSON.stringify(diaries));
-    } catch (err) {
-      console.warn('[Storage] Quota exceeded or error saving full diaries to localStorage:', err);
-      try {
-        const lightweight = diaries.map((diary) => {
-          if (!diary) return diary;
-          const sanitizedStickers = (Array.isArray(diary.stickers) ? diary.stickers : []).map((st) => {
-            const isPhotoItem = st?.isPhoto || st?.type === 'photo';
-            if (
-              !isPhotoItem &&
-              st?.imageUrl &&
-              typeof st.imageUrl === 'string' &&
-              st.imageUrl.startsWith('data:') &&
-              st.imageUrl.length > 50000
-            ) {
-              return {
-                ...st,
-                decorationId: st.decorationId || st.id || st.name || st.label,
-                imageUrl: '',
-              };
-            }
-            return st;
-          });
-          return {
-            ...diary,
-            stickers: sanitizedStickers,
-          };
-        });
-        localStorage.setItem('analog_diaries', JSON.stringify(lightweight));
-      } catch (e2) {
-        console.error('[Storage] Lightweight backup also failed:', e2);
-      }
-    }
+    // 초기 IndexedDB 복원이 끝나기 전에 빈 배열로 기존 IndexedDB 캐시를 덮어쓰지 않도록 보호
+    if (diaries.length === 0 && !hasHydratedIdbRef.current) return;
+    saveFastBootDiariesToLocalStorage(diaries);
+    saveDiariesToIndexedDB(diaries);
   }, [diaries]);
 
   // 1. Firebase 인증 상태 감지 및 리디렉션 로그인 결과 동기화
@@ -545,6 +586,7 @@ function DiaryMainApp({ onOpenAdmin }) {
   useEffect(() => {
     if (user?.uid && currentUidRef.current && currentUidRef.current !== user.uid) {
       setDiaries([]);
+      clearDiariesFromIndexedDB();
       try {
         localStorage.removeItem('analog_diaries');
         localStorage.removeItem('analog_diary_entries');
@@ -814,6 +856,7 @@ function DiaryMainApp({ onOpenAdmin }) {
       setCurrentView('calendar');
       setDiaryName('Diary');
       setEditorPrefs({ ...DEFAULT_EDITOR_PREFS });
+      clearDiariesFromIndexedDB();
       try {
         localStorage.removeItem('analog_diary_auth_user');
         localStorage.removeItem('analog_diaries');
@@ -979,12 +1022,11 @@ function DiaryMainApp({ onOpenAdmin }) {
 
   // 일기 삭제 (로컬 상태 반영 + 로그인 시 Firestore 삭제)
   const handleDeleteDiary = async (id) => {
-    // 1. 로컬 상태 및 localStorage에서 즉시 삭제
+    // 1. 로컬 상태 및 듀얼 캐시(IndexedDB + Fast-Boot localStorage)에서 즉시 삭제
     setDiaries(prev => {
       const updated = prev.filter(d => d.id !== id);
-      try {
-        localStorage.setItem('analog_diaries', JSON.stringify(updated));
-      } catch (e) {}
+      saveFastBootDiariesToLocalStorage(updated);
+      saveDiariesToIndexedDB(updated);
       return updated;
     });
     broadcastSyncEvent({ type: 'delete', id });
@@ -1044,9 +1086,8 @@ function DiaryMainApp({ onOpenAdmin }) {
         (d) => d.id !== finalDiaryToSave.id && d.date !== finalDiaryToSave.date
       );
       const updated = deduplicateDiariesByDate([finalDiaryToSave, ...filtered]);
-      try {
-        localStorage.setItem('analog_diaries', JSON.stringify(updated));
-      } catch (e) {}
+      saveFastBootDiariesToLocalStorage(updated);
+      saveDiariesToIndexedDB(updated);
       return updated;
     });
     broadcastSyncEvent({ type: 'save', diary: finalDiaryToSave });
@@ -1249,6 +1290,16 @@ function DiaryMainApp({ onOpenAdmin }) {
         </div>
       </div>
 
+        {/* (0-1) 최초 기기 진입 등 로컬 캐시가 비어 있는 상태에서 클라우드 동기화 진행 시 비차단 안내 배지 */}
+        {user && isSyncing && diaries.length === 0 && !isLoggingIn && (
+          <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[60] pointer-events-none animate-fadeIn">
+            <div className="flex items-center space-x-2 bg-white/95 text-neutral-700 border border-neutral-200/90 px-4 py-2 rounded-full shadow-md backdrop-blur-xs text-xs font-semibold">
+              <span className="w-3.5 h-3.5 rounded-full border-2 border-neutral-300 border-t-black animate-spin shrink-0" />
+              <span>작성한 일기를 불러오는 중...</span>
+            </div>
+          </div>
+        )}
+
         {/* (0) 구글 계정 연동 진행 중 오버레이 (인증 시트 복귀 후 토큰 확인 시간차 동안 안내 팝업 대신 깔끔하게 노출) */}
         {isLoggingIn && !user && (
           <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/35 backdrop-blur-xs p-4 animate-fadeIn">
@@ -1335,19 +1386,23 @@ function DiaryMainApp({ onOpenAdmin }) {
             </div>
           </div>
         )}
-        {/* (3) 연간 달력 (Yearly Calendar) 전체 화면 모달 (달력/목록 공통) */}
-        <YearlyCalendarModal
-          isOpen={isYearViewOpen}
-          onClose={() => setIsYearViewOpen(false)}
-          initialYear={yearViewYear}
-          diaries={diaries}
-          onSelectMonth={handleSelectYearMonth}
-          onSelectDiary={(d) => {
-            handleSelectDiary(d);
-            setIsYearViewOpen(false);
-          }}
-          onGoToToday={handleGoToToday}
-        />
+        {/* (3) 연간 달력 (Yearly Calendar) 전체 화면 모달 (달력/목록 공통 - 필요 시 Lazy Loading) */}
+        {isYearViewOpen && (
+          <Suspense fallback={null}>
+            <YearlyCalendarModal
+              isOpen={isYearViewOpen}
+              onClose={() => setIsYearViewOpen(false)}
+              initialYear={yearViewYear}
+              diaries={diaries}
+              onSelectMonth={handleSelectYearMonth}
+              onSelectDiary={(d) => {
+                handleSelectDiary(d);
+                setIsYearViewOpen(false);
+              }}
+              onGoToToday={handleGoToToday}
+            />
+          </Suspense>
+        )}
       </div>
     );
   }

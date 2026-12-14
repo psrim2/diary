@@ -12,6 +12,9 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   collection,
   doc,
   addDoc,
@@ -62,7 +65,16 @@ if (isFirebaseConfigured) {
   setPersistence(auth, browserLocalPersistence).catch((err) => {
     console.error('[Auth Persistence Error]', err);
   });
-  db = getFirestore(app);
+  // IndexedDB 기반 영구 오프라인 캐시 활성화 -> 앱 재실행 시 네트워크 대기 없이 0ms에 가깝게 즉시 일기 로드
+  try {
+    db = initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch {
+    db = getFirestore(app);
+  }
   storage = getStorage(app);
   // Storage 버킷 미활성화(무료 Spark 플랜 등) 또는 CORS 차단 시 2분간 무한 대기하지 않도록 재시도 시간 단축
   storage.maxUploadRetryTime = 2000;
