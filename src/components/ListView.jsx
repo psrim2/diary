@@ -4,7 +4,11 @@ import { PAPER_STYLES } from '../constants';
 import { normalizeDiaryLayers, buildStrokeBands, StrokeBandCanvas, CANONICAL_WIDTH, CANONICAL_HEIGHT, resolveStickerImage, isEmojiSticker, upgradePresetSvgUrl } from '../utils/canvasLayers';
 import DatePickerModal from './DatePickerModal';
 import { triggerHaptic } from '../utils/haptics';
-import PolaroidPhoto, { POLAROID_OUTER_CANONICAL_W, POLAROID_OUTER_CANONICAL_H } from './PolaroidPhoto';
+import PolaroidPhoto, {
+  POLAROID_OUTER_CANONICAL_W,
+  POLAROID_OUTER_CANONICAL_H,
+  POLAROID_CENTERED_CANONICAL_X,
+} from './PolaroidPhoto';
 import { getKoreanHoliday } from '../utils/holidays';
 
 const MONTH_NAMES_EN = [
@@ -685,9 +689,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                     left: `${
                       (sticker.isPhoto || sticker.type === 'photo') &&
                       (sticker.scale || 1) === 1 &&
-                      (sticker.x || 0) > 0 &&
-                      (sticker.width || 0) < POLAROID_OUTER_CANONICAL_W
-                        ? 0
+                      ((sticker.x || 0) === 0 || (sticker.width || 0) !== POLAROID_OUTER_CANONICAL_W)
+                        ? POLAROID_CENTERED_CANONICAL_X
                         : (sticker.x || 0)
                     }px`,
                     top: `${sticker.y || 0}px`,

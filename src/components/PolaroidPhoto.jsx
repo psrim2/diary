@@ -1,12 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 
-export const POLAROID_OUTER_CANONICAL_W = 360;
-export const POLAROID_OUTER_CANONICAL_H = 422;
+export const POLAROID_OUTER_CANONICAL_W = 342; // 캔버스 가로(360)의 95%
+export const POLAROID_OUTER_CANONICAL_H = 401;
+export const POLAROID_CENTERED_CANONICAL_X = 9; // 좌우 각 2.5% 여백 중앙 정렬
 
 /**
  * 폴라로이드 사진 프레임 컴포넌트 (v2.0)
- * - 가로 100% 확장(기준 360px), 배경 #FEFEFE, 1px rgba(0,0,0,0.1) 테두리, 라운딩 없음
+ * - 캔버스 가로 95%(기준 342px) 중앙 배치, 배경 #FEFEFE, 1px rgba(0,0,0,0.1) 테두리, 라운딩 없음
  * - 빈티지 색감 필터(낮은 대비 + 따뜻한 세피아/옐로우 틴트) + 맨 끝쪽 비네팅 + 미세 필름 그레인
  * - 하단 여백: 최초 '텍스트 입력 하세요' 안내, 클릭 시 사용자 지정 기본 글꼴/크기/정렬로 인라인 입력
  */
@@ -17,7 +18,7 @@ export default function PolaroidPhoto({
   captionFontWeight,
   captionFontSize = 18,
   captionAlign = 'center',
-  outerWidthPx = 360,
+  outerWidthPx = POLAROID_OUTER_CANONICAL_W,
   scaleRatio = 1,
   alt = '일기 폴라로이드 사진',
   isViewMode = false,
@@ -29,9 +30,9 @@ export default function PolaroidPhoto({
   onLoad,
 }) {
   const safeScale = scaleRatio > 0 ? scaleRatio : 1;
-  const sidePad = Math.max(8, Math.round(14 * safeScale));
+  const sidePad = Math.max(8, Math.round(13 * safeScale));
   const innerWidthPx = Math.max(80, Math.round(outerWidthPx) - sidePad * 2);
-  const chinHeight = Math.max(44, Math.round(76 * safeScale));
+  const chinHeight = Math.max(42, Math.round(72 * safeScale));
   const scaledFontSize = Math.max(10, Math.round((captionFontSize || 18) * safeScale));
   const resolvedFontWeight =
     captionFontWeight ||

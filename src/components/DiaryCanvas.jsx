@@ -47,7 +47,11 @@ import StickerPalette from './StickerPalette';
 import PaperSelectModal from './PaperSelectModal';
 import DatePickerModal from './DatePickerModal';
 import RepStickerFullscreenModal from './RepStickerFullscreenModal';
-import PolaroidPhoto, { POLAROID_OUTER_CANONICAL_W, POLAROID_OUTER_CANONICAL_H } from './PolaroidPhoto';
+import PolaroidPhoto, {
+  POLAROID_OUTER_CANONICAL_W,
+  POLAROID_OUTER_CANONICAL_H,
+  POLAROID_CENTERED_CANONICAL_X,
+} from './PolaroidPhoto';
 import { triggerHaptic } from '../utils/haptics';
 
 function isImageAsset(val) {
@@ -265,8 +269,8 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
             const isTape = sticker.category === 'tape' || sticker.type === 'tape';
             const isPhoto = sticker.isPhoto || sticker.type === 'photo';
             const effectiveX =
-              isPhoto && stickerScale === 1 && (sticker.x || 0) > 0 && (sticker.width || 0) < POLAROID_OUTER_CANONICAL_W
-                ? 0
+              isPhoto && stickerScale === 1 && ((sticker.x || 0) === 0 || (sticker.width || 0) !== POLAROID_OUTER_CANONICAL_W)
+                ? POLAROID_CENTERED_CANONICAL_X
                 : (sticker.x || 0);
             const leftPercent = (effectiveX / CANONICAL_WIDTH) * 100;
             const topPx = Math.round((sticker.y || 0) * scaleRatio);
@@ -1783,8 +1787,9 @@ export default function DiaryCanvas({
       const compressed = await compressDiaryPhoto(file);
       const uploaded = await uploadDiaryPhoto(user?.uid, compressed.blob, compressed.dataUrl);
 
-      const PHOTO_OUTER_W = POLAROID_OUTER_CANONICAL_W; // 가로 사이즈 100% 채움 (360)
-      const PHOTO_OUTER_H = POLAROID_OUTER_CANONICAL_H; // 비율 약 1 : 1.17 (422)
+      const PHOTO_OUTER_W = POLAROID_OUTER_CANONICAL_W; // 캔버스 가로의 95% (342)
+      const PHOTO_OUTER_H = POLAROID_OUTER_CANONICAL_H; // 비율 약 1 : 1.17 (401)
+      const PHOTO_CENTER_X = POLAROID_CENTERED_CANONICAL_X; // 중앙 정렬 (9)
 
       // 사용자 지정 기본 글꼴 & 크기 반영
       const defaultCaptionFontFamily = editorPrefs?.defaultFontFamily || "'Paperlogy', sans-serif";
@@ -1809,7 +1814,7 @@ export default function DiaryCanvas({
           category: 'photo',
           imageUrl: uploaded.imageUrl,
           storagePath: uploaded.storagePath || '',
-          x: 0,
+          x: PHOTO_CENTER_X,
           width: PHOTO_OUTER_W,
           height: PHOTO_OUTER_H,
           rotation: 0,
@@ -1854,7 +1859,7 @@ export default function DiaryCanvas({
           category: 'photo',
           imageUrl: uploaded.imageUrl,
           storagePath: uploaded.storagePath || '',
-          x: 0,
+          x: PHOTO_CENTER_X,
           y: targetY,
           width: PHOTO_OUTER_W,
           height: PHOTO_OUTER_H,
@@ -3234,14 +3239,14 @@ export default function DiaryCanvas({
           const isTape = sticker.category === 'tape' || sticker.type === 'tape';
           const isPhoto = sticker.isPhoto || sticker.type === 'photo';
           const effectiveX =
-            isPhoto && stickerScale === 1 && (sticker.x || 0) > 0 && (sticker.width || 0) < POLAROID_OUTER_CANONICAL_W
-              ? 0
+            isPhoto && stickerScale === 1 && ((sticker.x || 0) === 0 || (sticker.width || 0) !== POLAROID_OUTER_CANONICAL_W)
+              ? POLAROID_CENTERED_CANONICAL_X
               : (sticker.x || 0);
           const leftPercent = (effectiveX / CANONICAL_WIDTH) * 100;
           const topPx = Math.round((sticker.y || 0) * scaleRatio);
           const basePixelW = isTape ? 112 : isPhoto ? POLAROID_OUTER_CANONICAL_W : 56;
           const scaledPixelW = isPhoto
-            ? Math.max(160, Math.round(paperWidth || (POLAROID_OUTER_CANONICAL_W * scaleRatio)))
+            ? Math.max(160, Math.round((paperWidth || (CANONICAL_WIDTH * scaleRatio)) * 0.95))
             : Math.max(24, Math.round(basePixelW * scaleRatio));
 
           return (
