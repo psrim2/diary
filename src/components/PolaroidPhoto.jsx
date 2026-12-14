@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { flushSync } from 'react-dom';
+import { getFontLetterSpacing } from '../constants';
 
 export const POLAROID_OUTER_CANONICAL_W = 342; // 캔버스 가로(360)의 95%
 export const POLAROID_OUTER_CANONICAL_H = 401;
@@ -48,18 +49,21 @@ export function normalizePhotoLayout(sticker, canonicalWidth = 360) {
   };
 }
 
-// 캔버스 텍스트 픽셀 폭 측정기 (한글/영문/이모지/웹폰트별 실제 가로 폭 정밀 측정)
+// 캔버스 텍스트 픽셀 폭 측정기 (한글/영문/이모지/웹폰트 및 쑥쑥체 자간 0.5px 포함 정밀 측정)
 let cachedMeasureCtx = null;
 function measureTextWidthPx(text, fontWeight, fontSizePx, fontFamily) {
   if (!text) return 0;
-  if (typeof document === 'undefined') return text.length * fontSizePx * 0.65;
+  const charCount = Array.from(text).length;
+  const isSsukssuk = typeof fontFamily === 'string' && fontFamily.includes('Cafe24Ssukssuk');
+  const extraSpacingPx = isSsukssuk && charCount > 1 ? (charCount - 1) * 0.5 : 0;
+  if (typeof document === 'undefined') return charCount * fontSizePx * 0.65 + extraSpacingPx;
   if (!cachedMeasureCtx) {
     const canvas = document.createElement('canvas');
     cachedMeasureCtx = canvas.getContext('2d');
   }
-  if (!cachedMeasureCtx) return text.length * fontSizePx * 0.65;
+  if (!cachedMeasureCtx) return charCount * fontSizePx * 0.65 + extraSpacingPx;
   cachedMeasureCtx.font = `${fontWeight || 'normal'} ${fontSizePx}px ${fontFamily || 'sans-serif'}`;
-  return cachedMeasureCtx.measureText(text).width;
+  return cachedMeasureCtx.measureText(text).width + extraSpacingPx;
 }
 
 function fitTextToMaxWidth(text, fontWeight, fontSizePx, fontFamily, maxWidthPx) {
@@ -92,7 +96,7 @@ export default function PolaroidPhoto({
   captionFontFamily = "'Paperlogy', sans-serif",
   captionFontWeight,
   captionFontSize = 18,
-  captionAlign = 'center',
+  captionAlign = 'right',
   outerWidthPx = POLAROID_OUTER_CANONICAL_W,
   scaleRatio = 1,
   alt = '일기 폴라로이드 사진',
@@ -112,7 +116,8 @@ export default function PolaroidPhoto({
   const resolvedFontWeight =
     captionFontWeight ||
     (captionFontFamily && !captionFontFamily.includes('Paperlogy') ? 'normal' : 600);
-  const resolvedAlign = captionAlign || 'center';
+  const resolvedAlign = captionAlign || 'right';
+  const resolvedLetterSpacing = getFontLetterSpacing(captionFontFamily);
   const maxCaptionWidthPx = Math.max(40, innerWidthPx - 6);
 
   const hasCaptionText = Boolean(caption && caption.trim().length > 0);
@@ -318,6 +323,7 @@ export default function PolaroidPhoto({
               fontWeight: resolvedFontWeight,
               fontSize: `${scaledFontSize}px`,
               textAlign: resolvedAlign,
+              letterSpacing: resolvedLetterSpacing,
               lineHeight: 1.35,
             }}
             className="diary-photo-caption-input w-full bg-transparent border-0 text-[#111111] placeholder:text-neutral-400 outline-none p-0 m-0"
@@ -329,6 +335,7 @@ export default function PolaroidPhoto({
               fontWeight: resolvedFontWeight,
               fontSize: `${scaledFontSize}px`,
               textAlign: resolvedAlign,
+              letterSpacing: resolvedLetterSpacing,
               lineHeight: 1.35,
             }}
             className={`diary-photo-caption w-full whitespace-nowrap overflow-hidden block select-none pointer-events-none ${

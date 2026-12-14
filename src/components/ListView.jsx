@@ -10,6 +10,7 @@ import PolaroidPhoto, {
   normalizePhotoLayout,
 } from './PolaroidPhoto';
 import { getKoreanHoliday } from '../utils/holidays';
+import { getFontLetterSpacing } from '../constants';
 
 const MONTH_NAMES_EN = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -651,7 +652,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                         whiteSpace: 'pre-wrap',
                         overflowWrap: 'break-word',
                         wordBreak: 'break-word',
-                        letterSpacing: 'normal',
+                        letterSpacing: getFontLetterSpacing(block.fontFamily),
                         ...customBgStyle,
                       }}
                       className={`w-full ${bgClass}`}
@@ -713,7 +714,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                             captionFontFamily={sticker.captionFontFamily || "'Paperlogy', sans-serif"}
                             captionFontWeight={sticker.captionFontWeight}
                             captionFontSize={sticker.captionFontSize || 18}
-                            captionAlign={sticker.captionAlign || 'center'}
+                            captionAlign={sticker.captionAlign || 'right'}
                             outerWidthPx={POLAROID_OUTER_CANONICAL_W}
                             scaleRatio={1}
                             isViewMode={true}
@@ -875,6 +876,14 @@ function ThumbnailItem({
 
   const hasSticker = isStickerImage || isShortEmojiOrSymbol;
 
+  // 대표 스티커는 없고 첨부 사진이 있을 때: 원본 밝은 컬러 유지하며 사진 중앙 원형 크롭 표시
+  const attachedPhotoSticker =
+    !hasSticker && Array.isArray(diary?.stickers)
+      ? diary.stickers.find((s) => s && (s.isPhoto || s.type === 'photo'))
+      : null;
+  const attachedPhotoUrl = attachedPhotoSticker ? resolveStickerImage(attachedPhotoSticker) : '';
+  const hasFallbackPhoto = Boolean(attachedPhotoUrl);
+
   return (
     <div
       id={`diary-card-${diary.date}`}
@@ -913,12 +922,14 @@ function ThumbnailItem({
         onSelect(diary);
       }}
       className={`diary-item diary-thumbnail-item ${
-        hasSticker ? 'item-has-sticker' : 'item-no-sticker'
+        hasSticker || hasFallbackPhoto ? 'item-has-sticker' : 'item-no-sticker'
       } ${
         isStickerImage
           ? 'item-sticker-type-image'
           : isShortEmojiOrSymbol
           ? 'item-sticker-type-emoji'
+          : hasFallbackPhoto
+          ? 'item-sticker-type-photo'
           : 'item-sticker-type-dot'
       } ${isToday ? 'item-is-today' : ''} ${isDeleteMode ? 'item-is-delete-mode' : ''} ${
         isHolidayOrWeekend ? (holiday ? 'item-is-holiday' : 'item-is-weekend') : 'item-is-weekday'
@@ -959,8 +970,8 @@ function ThumbnailItem({
         </div>
       </div>
 
-      {/* 하단: 날짜 옆 스티커 / 없는 경우 달력과 동일하게 점(dot) 표시 (고정 높이 슬롯: width 90%, 최대 50px) */}
-      <div className={`thumbnail-sticker-slot ${hasSticker ? (isStickerImage ? 'slot-has-image' : 'slot-has-emoji') : 'slot-has-dot'} w-full min-h-[52px] flex items-center justify-center mt-1.5 overflow-visible shrink-0`}>
+      {/* 하단: 날짜 옆 스티커 / 원형 사진(원본 밝은 컬러) / 없는 경우 점(dot) 표시 */}
+      <div className={`thumbnail-sticker-slot ${hasSticker ? (isStickerImage ? 'slot-has-image' : 'slot-has-emoji') : hasFallbackPhoto ? 'slot-has-photo' : 'slot-has-dot'} w-full min-h-[52px] flex items-center justify-center mt-1.5 overflow-visible shrink-0`}>
         {hasSticker ? (
           isStickerImage ? (
             <img
@@ -974,6 +985,15 @@ function ThumbnailItem({
               {stickerVal}
             </span>
           )
+        ) : hasFallbackPhoto ? (
+          <div className="thumbnail-sticker-photo-circle w-[48px] h-[48px] max-w-[90%] aspect-square rounded-full overflow-hidden border border-black/10 select-none pointer-events-none shrink-0 bg-white">
+            <img
+              src={attachedPhotoUrl}
+              alt=""
+              style={{ filter: 'none' }}
+              className="thumbnail-sticker-photo-img w-full h-full object-cover object-center block select-none pointer-events-none"
+            />
+          </div>
         ) : (
           <span className="thumbnail-sticker-dot w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#84cc16] select-none block shadow-2xs" />
         )}

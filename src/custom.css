@@ -144,6 +144,10 @@
   background-color: var(--color-dot-indicator);
 }
 
+/* 썸네일 대표 스티커 미지정 시 첨부 사진 원형 크롭 (원본 밝은 컬러 유지) */
+.thumbnail-sticker-photo-circle {}
+.thumbnail-sticker-photo-img {}
+
 
 /* ==============================================================================
  * 2. 목록 탭 - 공통 영역(검색창, 월 헤더) 및 일반 목록 뷰 (.diary-list-view)

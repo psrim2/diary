@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 import { ADMIN_EMAIL } from '../firebase';
-import { FONTS, FONT_SIZES, PAPER_STYLES, DEFAULT_EDITOR_PREFS } from '../constants';
+import { FONTS, FONT_SIZES, PAPER_STYLES, DEFAULT_EDITOR_PREFS, getFontLetterSpacing } from '../constants';
 import { restoreIOSChromeAfterKeyboard, refreshIOSStatusBarTint } from '../utils/iosViewport';
 
 // 화면 한 줄 표기를 위한 시각적 문자 길이 계산 (한글/전각 1.5, 영문/숫자/공백 1)
@@ -613,6 +613,7 @@ export default function SideMenuDrawer({
                     fontFamily: tempFontFamily,
                     fontWeight: previewWeight,
                     fontSize: `${tempFontSize}px`,
+                    letterSpacing: getFontLetterSpacing(tempFontFamily),
                     lineHeight: 1.5,
                   }}
                   className="text-neutral-900 text-center break-keep"
@@ -638,6 +639,7 @@ export default function SideMenuDrawer({
                         style={{
                           fontFamily: f.family,
                           fontWeight: f.weight || 'normal',
+                          letterSpacing: getFontLetterSpacing(f.family),
                         }}
                         className={`px-3 py-2 rounded-xl border text-xs sm:text-sm transition cursor-pointer flex items-center justify-between ${
                           active

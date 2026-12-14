@@ -660,10 +660,11 @@ export default function CalendarView({
                             {stickerVal}
                           </span>
                         ) : hasFallbackPhoto ? (
-                          <div className="calendar-sticker-photo-circle w-[42px] h-[42px] sm:w-[46px] sm:h-[46px] max-w-[92%] aspect-square rounded-full overflow-hidden border border-black/10 select-none pointer-events-none shrink-0 bg-[#eae4da]">
+                          <div className="calendar-sticker-photo-circle w-[42px] h-[42px] sm:w-[46px] sm:h-[46px] max-w-[92%] aspect-square rounded-full overflow-hidden border border-black/10 select-none pointer-events-none shrink-0 bg-white">
                             <img
                               src={attachedPhotoUrl}
                               alt=""
+                              style={{ filter: 'none' }}
                               className="calendar-sticker-photo-img w-full h-full object-cover object-center block select-none pointer-events-none"
                             />
                           </div>

@@ -24,7 +24,7 @@ import {
   ImagePlus,
   Loader2
 } from 'lucide-react';
-import { PEN_TOOLS, PAPER_STYLES, FONTS, FONT_SIZES } from '../constants';
+import { PEN_TOOLS, PAPER_STYLES, FONTS, FONT_SIZES, getFontLetterSpacing } from '../constants';
 import {
   subscribeToDecorations,
   subscribeToCategories,
@@ -251,7 +251,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                     whiteSpace: 'pre-wrap',
                     overflowWrap: 'break-word',
                     wordBreak: 'break-word',
-                    letterSpacing: 'normal',
+                    letterSpacing: getFontLetterSpacing(block.fontFamily),
                     ...customBgStyle,
                   }}
                   className={`w-full select-none pointer-events-none ${bgClass}`}
@@ -298,7 +298,7 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                       captionFontFamily={sticker.captionFontFamily || "'Paperlogy', sans-serif"}
                       captionFontWeight={sticker.captionFontWeight}
                       captionFontSize={sticker.captionFontSize || 18}
-                      captionAlign={sticker.captionAlign || 'center'}
+                      captionAlign={sticker.captionAlign || 'right'}
                       outerWidthPx={scaledPixelW}
                       scaleRatio={scaleRatio}
                       isViewMode={true}
@@ -1868,7 +1868,7 @@ export default function DiaryCanvas({
           captionFontFamily: prevPhoto.captionFontFamily || defaultCaptionFontFamily,
           captionFontWeight: prevPhoto.captionFontWeight || defaultCaptionFontWeight,
           captionFontSize: prevPhoto.captionFontSize || defaultCaptionFontSize,
-          captionAlign: prevPhoto.captionAlign || 'center',
+          captionAlign: prevPhoto.captionAlign || 'right',
           layerOrder: getNextLayerOrder(),
         };
         setStickers((prev) => [
@@ -1914,7 +1914,7 @@ export default function DiaryCanvas({
           captionFontFamily: defaultCaptionFontFamily,
           captionFontWeight: defaultCaptionFontWeight,
           captionFontSize: defaultCaptionFontSize,
-          captionAlign: 'center',
+          captionAlign: 'right',
           layerOrder: getNextLayerOrder(),
         };
         setStickers((prev) => [
@@ -3214,7 +3214,7 @@ export default function DiaryCanvas({
                     whiteSpace: 'pre-wrap',
                     overflowWrap: 'break-word',
                     wordBreak: 'break-word',
-                    letterSpacing: 'normal',
+                    letterSpacing: getFontLetterSpacing(block.fontFamily),
                     ...customBgStyle,
                   }}
                   className={`w-full select-none pointer-events-none ${bgClass}`}
@@ -3274,7 +3274,7 @@ export default function DiaryCanvas({
                     whiteSpace: 'pre-wrap',
                     overflowWrap: 'break-word',
                     wordBreak: 'break-word',
-                    letterSpacing: 'normal',
+                    letterSpacing: getFontLetterSpacing(block.fontFamily),
                     touchAction: 'pan-y',
                     ...customBgStyle,
                   }}
@@ -3401,7 +3401,7 @@ export default function DiaryCanvas({
                         captionFontFamily={sticker.captionFontFamily || fallbackCaptionFont}
                         captionFontWeight={sticker.captionFontWeight || fallbackCaptionWeight}
                         captionFontSize={sticker.captionFontSize || fallbackCaptionSize}
-                        captionAlign={sticker.captionAlign || 'center'}
+                        captionAlign={sticker.captionAlign || 'right'}
                         outerWidthPx={scaledPixelW}
                         scaleRatio={scaleRatio}
                         alt={sticker.label || '일기 폴라로이드 사진'}
@@ -3817,7 +3817,7 @@ export default function DiaryCanvas({
                   existingPhoto.captionFontFamily || editorPrefs?.defaultFontFamily || "'Paperlogy', sans-serif";
                 const activeCapSize =
                   existingPhoto.captionFontSize || Number(editorPrefs?.defaultFontSize) || 18;
-                const activeCapAlign = existingPhoto.captionAlign || 'center';
+                const activeCapAlign = existingPhoto.captionAlign || 'right';
 
                 return (
                   <div className="flex flex-col gap-1.5 w-full">
