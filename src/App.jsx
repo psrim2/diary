@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'rea
 import Header from './components/Header';
 import CalendarView from './components/CalendarView';
 import ListView from './components/ListView';
-import DiaryCanvas from './components/DiaryCanvas';
 import { INITIAL_DIARIES, DEFAULT_EDITOR_PREFS } from './constants';
 import { resolveStickerImage, upgradePresetSvgUrl } from './utils/canvasLayers';
 import {
@@ -13,26 +12,20 @@ import {
 } from './utils/localDiaryDb';
 import { triggerHaptic } from './utils/haptics';
 
-// 초기 부팅 번들 경량화: 관리자 페이지 & 연간 달력 모달은 필요 시 지연 로딩
+// 초기 부팅 번들 극소화:
+// - 819KB Firebase SDK는 첫 프레임 렌더링 직후 비동기 지연 로딩 (초기 렌더링 블로킹 0ms)
+// - DiaryCanvas(4,200줄), AdminPage, YearlyCalendarModal은 필요 시 지연 로딩 + 백그라운드 프리패치
+let firebaseModPromise = null;
+function loadFirebase() {
+  if (!firebaseModPromise) {
+    firebaseModPromise = import('./firebase');
+  }
+  return firebaseModPromise;
+}
+
+const DiaryCanvas = lazy(() => import('./components/DiaryCanvas'));
 const AdminPage = lazy(() => import('./components/AdminPage'));
 const YearlyCalendarModal = lazy(() => import('./components/YearlyCalendarModal'));
-import {
-  loginWithGoogle,
-  handleRedirectLoginResult,
-  logoutUser,
-  subscribeToAuthChanges,
-  subscribeToUserDiaries,
-  saveDiaryToCloud,
-  deleteDiaryFromCloud,
-  syncLocalDiariesToCloud,
-  subscribeToUserSettings,
-  saveDiaryNameToCloud,
-  saveUserSettingsToCloud,
-  fetchUserDiariesOnce,
-  reconnectFirebaseNetwork,
-  fetchDecorationsOnce,
-  recordUserConnection,
-} from './firebase';
 
 // 이전 기본 샘플 더미 데이터 ID (초기 무데이터 상태를 위해 자동 필터링)
 const LEGACY_SAMPLE_IDS = new Set(['entry-2026-11-15', 'entry-2026-11-17']);
@@ -352,6 +345,24 @@ function DiaryMainApp({ onOpenAdmin }) {
   const [currentView, setCurrentView] = useState('calendar');
   const [previousView, setPreviousView] = useState('calendar');
   const [selectedDiary, setSelectedDiary] = useState(null);
+  const [isDesktopSplit, setIsDesktopSplit] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= 1024
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setIsDesktopSplit(window.innerWidth >= 1024);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // 첫 프레임(달력/일기) 표시 후 유휴 시간에 에디터 청크를 미리 백그라운드 프리패치 -> 날짜 탭 시 즉시 열림
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      import('./components/DiaryCanvas').catch(() => {});
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, []);
 
   // 현재 달력에서 조회 중인 월/날짜 (목록 탭 전환 시 해당 월로 스크롤 동기화)
   const [calendarViewingDate, setCalendarViewingDate] = useState(() => new Date());
@@ -520,57 +531,71 @@ function DiaryMainApp({ onOpenAdmin }) {
       }
     };
 
-    const unsubscribeAuth = subscribeToAuthChanges((currentUser) => {
-      if (!isMounted) return;
-      latestAuthUser = currentUser || null;
-      if (currentUser) {
-        const userSnapshot = {
-          uid: currentUser.uid,
-          displayName: currentUser.displayName || '',
-          email: currentUser.email || '',
-          photoURL: currentUser.photoURL || '',
-        };
-        try {
-          localStorage.setItem('analog_diary_auth_user', JSON.stringify(userSnapshot));
-          localStorage.setItem('analog_diary_account_prompt_seen', 'true');
-          localStorage.removeItem('analog_diary_auth_pending_ts');
-        } catch (e) {}
-        setUser(currentUser);
-      } else {
-        try {
-          localStorage.removeItem('analog_diary_auth_user');
-        } catch (e) {}
-        setUser(null);
-      }
-      evaluateAuthReady();
-    });
+    let unsubscribeAuth = () => {};
 
-    // 모바일/PWA 리디렉션 로그인 복귀 시 결과 처리 (완료 전까지 미로그인 팝업 보류)
-    handleRedirectLoginResult()
-      .then((redirectUser) => {
+    // 첫 프레임 렌더링을 절대 막지 않도록 Firebase Auth 모듈을 비동기 지연 로딩
+    loadFirebase()
+      .then((fb) => {
         if (!isMounted) return;
-        if (redirectUser) {
-          latestAuthUser = redirectUser;
-          recordUserConnection(redirectUser).catch(() => {});
-          const userSnapshot = {
-            uid: redirectUser.uid,
-            displayName: redirectUser.displayName || '',
-            email: redirectUser.email || '',
-            photoURL: redirectUser.photoURL || '',
-          };
-          try {
-            localStorage.setItem('analog_diary_auth_user', JSON.stringify(userSnapshot));
-            localStorage.setItem('analog_diary_account_prompt_seen', 'true');
-            localStorage.removeItem('analog_diary_auth_pending_ts');
-          } catch (e) {}
-          setUser(redirectUser);
-        }
+
+        unsubscribeAuth = fb.subscribeToAuthChanges((currentUser) => {
+          if (!isMounted) return;
+          latestAuthUser = currentUser || null;
+          if (currentUser) {
+            const userSnapshot = {
+              uid: currentUser.uid,
+              displayName: currentUser.displayName || '',
+              email: currentUser.email || '',
+              photoURL: currentUser.photoURL || '',
+            };
+            try {
+              localStorage.setItem('analog_diary_auth_user', JSON.stringify(userSnapshot));
+              localStorage.setItem('analog_diary_account_prompt_seen', 'true');
+              localStorage.removeItem('analog_diary_auth_pending_ts');
+            } catch (e) {}
+            setUser(currentUser);
+          } else {
+            try {
+              localStorage.removeItem('analog_diary_auth_user');
+            } catch (e) {}
+            setUser(null);
+          }
+          evaluateAuthReady();
+        });
+
+        // 모바일/PWA 리디렉션 로그인 복귀 시 결과 처리 (완료 전까지 미로그인 팝업 보류)
+        fb.handleRedirectLoginResult()
+          .then((redirectUser) => {
+            if (!isMounted) return;
+            if (redirectUser) {
+              latestAuthUser = redirectUser;
+              fb.recordUserConnection(redirectUser).catch(() => {});
+              const userSnapshot = {
+                uid: redirectUser.uid,
+                displayName: redirectUser.displayName || '',
+                email: redirectUser.email || '',
+                photoURL: redirectUser.photoURL || '',
+              };
+              try {
+                localStorage.setItem('analog_diary_auth_user', JSON.stringify(userSnapshot));
+                localStorage.setItem('analog_diary_account_prompt_seen', 'true');
+                localStorage.removeItem('analog_diary_auth_pending_ts');
+              } catch (e) {}
+              setUser(redirectUser);
+            }
+          })
+          .catch((err) => {
+            console.warn('[Auth] 리디렉션 로그인 결과 확인:', err);
+          })
+          .finally(() => {
+            redirectCheckDone = true;
+            evaluateAuthReady();
+          });
       })
       .catch((err) => {
-        console.warn('[Auth] 리디렉션 로그인 결과 확인:', err);
-      })
-      .finally(() => {
+        console.warn('[Firebase] 지연 초기화 실패:', err);
         redirectCheckDone = true;
+        latestAuthUser = null;
         evaluateAuthReady();
       });
 
@@ -610,79 +635,90 @@ function DiaryMainApp({ onOpenAdmin }) {
       setIsSyncing(false);
     }, 5000);
 
-    // 클라우드 일기 실시간 구독 즉시 개시 (게스트 데이터 업로드 완료 대기 없이 즉시 병렬 시작)
-    unsubscribeDiaries = subscribeToUserDiaries(
-      user.uid,
-      async (cloudDiaries) => {
-        if (syncSafetyTimer) clearTimeout(syncSafetyTimer);
-        const deduped = sanitizeCloudDiaries(cloudDiaries);
-        setDiaries((prev) => mergeCloudWithLocalDiaries(deduped, prev));
-        setIsSyncing(false);
+    // 클라우드 일기 실시간 구독 비동기 개시 (첫 프레임 블로킹 없음)
+    loadFirebase()
+      .then((fb) => {
+        if (isCancelled) return;
 
-        // Firestore에 동일 날짜로 생성된 불필요한 중복 문서가 남아있다면 원격에서도 자동 정리
-        if (cloudDiaries.length > deduped.length) {
-          const keepIds = new Set(deduped.map((d) => d.id));
-          const duplicateDocs = cloudDiaries.filter((d) => !keepIds.has(d.id));
-          for (const dup of duplicateDocs) {
-            if (dup?.id) {
-              deleteDiaryFromCloud(user.uid, dup.id).catch(() => {});
+        unsubscribeDiaries = fb.subscribeToUserDiaries(
+          user.uid,
+          async (cloudDiaries) => {
+            if (isCancelled) return;
+            if (syncSafetyTimer) clearTimeout(syncSafetyTimer);
+            const deduped = sanitizeCloudDiaries(cloudDiaries);
+            setDiaries((prev) => mergeCloudWithLocalDiaries(deduped, prev));
+            setIsSyncing(false);
+
+            // Firestore에 동일 날짜로 생성된 불필요한 중복 문서가 남아있다면 원격에서도 자동 정리
+            if (cloudDiaries.length > deduped.length) {
+              const keepIds = new Set(deduped.map((d) => d.id));
+              const duplicateDocs = cloudDiaries.filter((d) => !keepIds.has(d.id));
+              for (const dup of duplicateDocs) {
+                if (dup?.id) {
+                  fb.deleteDiaryFromCloud(user.uid, dup.id).catch(() => {});
+                }
+              }
             }
+          },
+          () => {
+            if (syncSafetyTimer) clearTimeout(syncSafetyTimer);
+            setIsSyncing(false);
           }
-        }
-      },
-      () => {
+        );
+
+        // 클라우드 사용자 설정 실시간 구독 (다이어리 이름, 기본 글꼴/크기, 기본 속지 배경)
+        unsubscribeSettings = fb.subscribeToUserSettings(user.uid, (settings) => {
+          if (isCancelled) return;
+          if (settings?.diaryName) {
+            setDiaryName(settings.diaryName);
+            try {
+              localStorage.setItem('analog_diary_name', settings.diaryName);
+            } catch (e) {}
+          }
+          if (
+            settings &&
+            (settings.defaultFontFamily ||
+              settings.defaultFontSize ||
+              settings.defaultPaperStyle)
+          ) {
+            setEditorPrefs((prev) => {
+              const next = {
+                ...DEFAULT_EDITOR_PREFS,
+                ...prev,
+                ...(settings.defaultFontFamily ? { defaultFontFamily: settings.defaultFontFamily } : {}),
+                ...(typeof settings.defaultFontSize === 'number' ? { defaultFontSize: settings.defaultFontSize } : {}),
+                ...(settings.defaultPaperStyle ? { defaultPaperStyle: settings.defaultPaperStyle } : {}),
+              };
+              try {
+                localStorage.setItem('analog_diary_editor_prefs', JSON.stringify(next));
+              } catch (e) {}
+              return next;
+            });
+          }
+        });
+
+        // 비로그인(게스트) 상태에서 새로 작성된 로컬 일기가 있는 경우 백그라운드에서 병합 업로드
+        (async () => {
+          try {
+            let hasUnsyncedGuest = false;
+            try {
+              hasUnsyncedGuest = localStorage.getItem('analog_diary_has_unsynced_guest_data') === 'true';
+            } catch (e) {}
+            if (hasUnsyncedGuest && !isCancelled) {
+              await fb.syncLocalDiariesToCloud(user.uid, diariesRef.current);
+              try {
+                localStorage.removeItem('analog_diary_has_unsynced_guest_data');
+              } catch (e) {}
+            }
+          } catch (err) {
+            console.warn('[Cloud Sync] 게스트 데이터 동기화 경고:', err);
+          }
+        })();
+      })
+      .catch(() => {
         if (syncSafetyTimer) clearTimeout(syncSafetyTimer);
         setIsSyncing(false);
-      }
-    );
-
-    // 클라우드 사용자 설정 실시간 구독 (다이어리 이름, 기본 글꼴/크기, 기본 속지 배경)
-    unsubscribeSettings = subscribeToUserSettings(user.uid, (settings) => {
-      if (settings?.diaryName) {
-        setDiaryName(settings.diaryName);
-        try {
-          localStorage.setItem('analog_diary_name', settings.diaryName);
-        } catch (e) {}
-      }
-      if (
-        settings &&
-        (settings.defaultFontFamily ||
-          settings.defaultFontSize ||
-          settings.defaultPaperStyle)
-      ) {
-        setEditorPrefs((prev) => {
-          const next = {
-            ...DEFAULT_EDITOR_PREFS,
-            ...prev,
-            ...(settings.defaultFontFamily ? { defaultFontFamily: settings.defaultFontFamily } : {}),
-            ...(typeof settings.defaultFontSize === 'number' ? { defaultFontSize: settings.defaultFontSize } : {}),
-            ...(settings.defaultPaperStyle ? { defaultPaperStyle: settings.defaultPaperStyle } : {}),
-          };
-          try {
-            localStorage.setItem('analog_diary_editor_prefs', JSON.stringify(next));
-          } catch (e) {}
-          return next;
-        });
-      }
-    });
-
-    // 비로그인(게스트) 상태에서 새로 작성된 로컬 일기가 있는 경우 백그라운드에서 병합 업로드
-    (async () => {
-      try {
-        let hasUnsyncedGuest = false;
-        try {
-          hasUnsyncedGuest = localStorage.getItem('analog_diary_has_unsynced_guest_data') === 'true';
-        } catch (e) {}
-        if (hasUnsyncedGuest && !isCancelled) {
-          await syncLocalDiariesToCloud(user.uid, diariesRef.current);
-          try {
-            localStorage.removeItem('analog_diary_has_unsynced_guest_data');
-          } catch (e) {}
-        }
-      } catch (err) {
-        console.warn('[Cloud Sync] 게스트 데이터 동기화 경고:', err);
-      }
-    })();
+      });
 
     return () => {
       isCancelled = true;
@@ -721,14 +757,15 @@ function DiaryMainApp({ onOpenAdmin }) {
 
     const forceSync = async () => {
       try {
-        reconnectFirebaseNetwork();
-        const freshDiaries = await fetchUserDiariesOnce(user.uid);
+        const fb = await loadFirebase();
+        fb.reconnectFirebaseNetwork();
+        const freshDiaries = await fb.fetchUserDiariesOnce(user.uid);
         if (freshDiaries && freshDiaries.length >= 0) {
           const deduped = sanitizeCloudDiaries(freshDiaries);
           setDiaries((prev) => mergeCloudWithLocalDiaries(deduped, prev));
         }
         // 스티커 에셋 최신화 (삭제된 스티커 묘비 등 반영)
-        fetchDecorationsOnce().catch(() => {});
+        fb.fetchDecorationsOnce().catch(() => {});
       } catch (e) {
         console.warn('[Sync] Foreground sync error:', e);
       }
@@ -770,7 +807,8 @@ function DiaryMainApp({ onOpenAdmin }) {
     } catch (e) {}
 
     try {
-      const loggedInUser = await loginWithGoogle();
+      const fb = await loadFirebase();
+      const loggedInUser = await fb.loginWithGoogle();
       if (loggedInUser) {
         try {
           localStorage.setItem('analog_diary_account_prompt_seen', 'true');
@@ -843,7 +881,8 @@ function DiaryMainApp({ onOpenAdmin }) {
     setAuthError(null);
     setIsLogoutModalOpen(false);
     try {
-      await logoutUser();
+      const fb = await loadFirebase();
+      await fb.logoutUser();
     } catch (err) {
       console.error('[Auth] 로그아웃 실패:', err);
       setAuthError(err.message || '로그아웃 중 오류가 발생했습니다.');
@@ -875,7 +914,8 @@ function DiaryMainApp({ onOpenAdmin }) {
     } catch (e) {}
     if (user) {
       try {
-        await saveDiaryNameToCloud(user.uid, newName);
+        const fb = await loadFirebase();
+        await fb.saveDiaryNameToCloud(user.uid, newName);
       } catch (err) {
         console.error('[Firestore] 다이어리 이름 저장 오류:', err);
       }
@@ -899,7 +939,8 @@ function DiaryMainApp({ onOpenAdmin }) {
     });
     if (user) {
       try {
-        await saveUserSettingsToCloud(user.uid, partialPrefs);
+        const fb = await loadFirebase();
+        await fb.saveUserSettingsToCloud(user.uid, partialPrefs);
       } catch (err) {
         console.error('[Firestore] 기본 에디터 설정 저장 오류:', err);
       }
@@ -1051,7 +1092,8 @@ function DiaryMainApp({ onOpenAdmin }) {
     }
     if (user) {
       try {
-        await deleteDiaryFromCloud(user.uid, id);
+        const fb = await loadFirebase();
+        await fb.deleteDiaryFromCloud(user.uid, id);
       } catch (err) {
         console.error('[Firestore] 일기 삭제 오류:', err);
       }
@@ -1094,11 +1136,12 @@ function DiaryMainApp({ onOpenAdmin }) {
 
     if (user) {
       try {
+        const fb = await loadFirebase();
         // 기존과 다른 ID로 임시 생성되었던 경우, 구 중복 문서 정리
         if (updatedDiary.id && updatedDiary.id !== targetId) {
-          await deleteDiaryFromCloud(user.uid, updatedDiary.id);
+          await fb.deleteDiaryFromCloud(user.uid, updatedDiary.id);
         }
-        await saveDiaryToCloud(user.uid, finalDiaryToSave);
+        await fb.saveDiaryToCloud(user.uid, finalDiaryToSave);
       } catch (err) {
         console.error('[Firestore] 일기 저장 오류:', err);
       }
@@ -1245,49 +1288,59 @@ function DiaryMainApp({ onOpenAdmin }) {
         </div>
 
         {/* ================================================================ */}
-        {/* [우측 패널] 다이어리 상세 작성창 (모바일 & 태블릿 세로는 editor 모드일 때만 표시, 태블릿 가로/PC는 항상 2분할로 표시) */}
+        {/* [우측 패널] 다이어리 상세 작성창 (모바일에서는 editor 진입 시에만 마운트하여 초기 부팅 속도 극대화) */}
         {/* ================================================================ */}
-        <div className={`h-full flex-col min-w-0 app-paper-bg overflow-hidden ${
-          currentView === 'editor' ? 'flex flex-1 w-full' : 'hidden lg:flex lg:flex-1'
-        }`}>
-          <DiaryCanvas
-            diary={activeEditorDiary}
-            diaryName={diaryName}
-            user={user}
-            diaries={diaries}
-            editorPrefs={editorPrefs}
-            initialViewMode={isViewMode}
-            pageTurnDirection={pageTurnDirection}
-            onNavigateDiary={handleNavigateDiary}
-            onSave={handleSaveDiary}
-            onDelete={async (id) => {
-              if (id) {
-                await handleDeleteDiary(id);
+        {(currentView === 'editor' || isDesktopSplit) && (
+          <div className={`h-full flex-col min-w-0 app-paper-bg overflow-hidden ${
+            currentView === 'editor' ? 'flex flex-1 w-full' : 'hidden lg:flex lg:flex-1'
+          }`}>
+            <Suspense
+              fallback={
+                <div className="w-full h-full flex items-center justify-center app-paper-bg">
+                  <div className="w-6 h-6 rounded-full border-2 border-neutral-300 border-t-black animate-spin" />
+                </div>
               }
-            }}
-            onBack={() => {
-              const lastDiaryDate = activeEditorDiary?.date || selectedDiary?.date;
-              if (lastDiaryDate) {
-                const [y, m] = lastDiaryDate.split('-').map(Number);
-                if (y && m) {
-                  setCalendarViewingDate(new Date(y, m - 1, 1));
-                  if (previousView === 'list') {
-                    setIsReturningFromEditor(false);
-                    setListScrollTrigger({ 
-                      type: 'diary', 
-                      dateStr: lastDiaryDate, 
-                      year: y, 
-                      monthIdx: m - 1, 
-                      timestamp: Date.now() 
-                    });
+            >
+              <DiaryCanvas
+                diary={activeEditorDiary}
+                diaryName={diaryName}
+                user={user}
+                diaries={diaries}
+                editorPrefs={editorPrefs}
+                initialViewMode={isViewMode}
+                pageTurnDirection={pageTurnDirection}
+                onNavigateDiary={handleNavigateDiary}
+                onSave={handleSaveDiary}
+                onDelete={async (id) => {
+                  if (id) {
+                    await handleDeleteDiary(id);
                   }
-                }
-              }
-              setCurrentView(previousView || 'calendar');
-              setSelectedDiary(null);
-            }}
-          />
-        </div>
+                }}
+                onBack={() => {
+                  const lastDiaryDate = activeEditorDiary?.date || selectedDiary?.date;
+                  if (lastDiaryDate) {
+                    const [y, m] = lastDiaryDate.split('-').map(Number);
+                    if (y && m) {
+                      setCalendarViewingDate(new Date(y, m - 1, 1));
+                      if (previousView === 'list') {
+                        setIsReturningFromEditor(false);
+                        setListScrollTrigger({ 
+                          type: 'diary', 
+                          dateStr: lastDiaryDate, 
+                          year: y, 
+                          monthIdx: m - 1, 
+                          timestamp: Date.now() 
+                        });
+                      }
+                    }
+                  }
+                  setCurrentView(previousView || 'calendar');
+                  setSelectedDiary(null);
+                }}
+              />
+            </Suspense>
+          </div>
+        )}
       </div>
 
         {/* (0-1) 최초 기기 진입 등 로컬 캐시가 비어 있는 상태에서 클라우드 동기화 진행 시 비차단 안내 배지 */}

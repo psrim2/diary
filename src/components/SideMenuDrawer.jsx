@@ -16,8 +16,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
-import { ADMIN_EMAIL } from '../firebase';
-import { FONTS, FONT_SIZES, PAPER_STYLES, DEFAULT_EDITOR_PREFS, getFontLetterSpacing } from '../constants';
+import { ADMIN_EMAIL, FONTS, FONT_SIZES, PAPER_STYLES, DEFAULT_EDITOR_PREFS, getFontLetterSpacing } from '../constants';
 import { restoreIOSChromeAfterKeyboard, refreshIOSStatusBarTint } from '../utils/iosViewport';
 
 // 화면 한 줄 표기를 위한 시각적 문자 길이 계산 (한글/전각 1.5, 영문/숫자/공백 1)

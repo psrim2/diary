@@ -57,6 +57,15 @@ function setupVisualViewport() {
 
 setupVisualViewport();
 
+// 프로덕션 환경에서 앱 셸/정적자산/웹폰트 즉시 로딩용 Service Worker 등록 (iOS 홈화면 PWA 0ms 체감)
+if (import.meta.env.PROD && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('[SW] Service Worker 등록 무시:', err);
+    });
+  });
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

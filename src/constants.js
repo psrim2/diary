@@ -1,5 +1,7 @@
 // 다이어리 기본 프리셋 및 스티커 데이터
 
+export const ADMIN_EMAIL = 'psrim2@gmail.com';
+
 export const PAPER_STYLES = [
   { id: 'blank', name: '무지', class: 'paper-minimal-blank', desc: '자유로운 여백' },
   { id: 'lined', name: '줄노트', class: 'paper-minimal-lined', desc: '단정한 줄글 필기' },
