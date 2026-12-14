@@ -571,6 +571,14 @@ export default function CalendarView({
                   stickerVal.length <= 4 &&
                   !/^[a-zA-Z0-9_\-|\s]+$/.test(stickerVal);
 
+                // 대표 스티커는 없고 첨부 사진이 있을 때: 사진 중앙을 동그라미로 크롭하여 달력에 표시
+                const attachedPhotoSticker =
+                  hasDiary && !isStickerImage && !isShortEmojiOrSymbol && Array.isArray(cell.diary?.stickers)
+                    ? cell.diary.stickers.find((s) => s && (s.isPhoto || s.type === 'photo'))
+                    : null;
+                const attachedPhotoUrl = attachedPhotoSticker ? resolveStickerImage(attachedPhotoSticker) : '';
+                const hasFallbackPhoto = Boolean(attachedPhotoUrl);
+
                 return (
                   <div
                     key={cell.dateStr}
@@ -591,6 +599,8 @@ export default function CalendarView({
                           ? 'cell-has-sticker cell-sticker-type-image'
                           : isShortEmojiOrSymbol
                           ? 'cell-has-sticker cell-sticker-type-emoji'
+                          : hasFallbackPhoto
+                          ? 'cell-has-sticker cell-sticker-type-photo'
                           : 'cell-no-sticker cell-sticker-type-dot'
                         : 'cell-no-sticker cell-sticker-type-none'
                     } ${today ? 'cell-is-today' : ''} ${
@@ -635,8 +645,8 @@ export default function CalendarView({
                       )}
                     </div>
 
-                    {/* 3. 일기 작성 스티커 / dot 슬롯 - 스티커 사이즈 확대(width: 95%, max-width: 48px, height: 48px) */}
-                    <div className={`calendar-sticker-slot ${hasDiary ? (isStickerImage ? 'slot-has-image' : isShortEmojiOrSymbol ? 'slot-has-emoji' : 'slot-has-dot') : 'slot-empty'} w-full h-[44px] sm:h-[48px] flex items-center justify-center shrink-0 overflow-visible`}>
+                    {/* 3. 일기 작성 스티커 / 원형 사진 / dot 슬롯 - 스티커 사이즈 확대(width: 95%, max-width: 48px, height: 48px) */}
+                    <div className={`calendar-sticker-slot ${hasDiary ? (isStickerImage ? 'slot-has-image' : isShortEmojiOrSymbol ? 'slot-has-emoji' : hasFallbackPhoto ? 'slot-has-photo' : 'slot-has-dot') : 'slot-empty'} w-full h-[44px] sm:h-[48px] flex items-center justify-center shrink-0 overflow-visible`}>
                       {hasDiary ? (
                         isStickerImage ? (
                           <img
@@ -649,6 +659,14 @@ export default function CalendarView({
                           <span className="calendar-sticker-emoji text-2xl sm:text-3xl leading-none filter drop-shadow-2xs select-none">
                             {stickerVal}
                           </span>
+                        ) : hasFallbackPhoto ? (
+                          <div className="calendar-sticker-photo-circle w-[42px] h-[42px] sm:w-[46px] sm:h-[46px] max-w-[92%] aspect-square rounded-full overflow-hidden border border-black/10 select-none pointer-events-none shrink-0 bg-[#eae4da]">
+                            <img
+                              src={attachedPhotoUrl}
+                              alt=""
+                              className="calendar-sticker-photo-img w-full h-full object-cover object-center block select-none pointer-events-none"
+                            />
+                          </div>
                         ) : (
                           <span className="calendar-sticker-dot w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#84cc16] select-none block shadow-2xs" />
                         )

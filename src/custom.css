@@ -335,6 +335,10 @@
   background-color: var(--color-dot-indicator);
 }
 
+/* 달력 대표 스티커 미지정 시 첨부 사진 원형 크롭 썸네일 */
+.calendar-sticker-photo-circle {}
+.calendar-sticker-photo-img {}
+
 
 /* ==============================================================================
  * 4. 스티커 보관함 모달 (.sticker-palette-item)
