@@ -4,7 +4,7 @@ import { PAPER_STYLES } from '../constants';
 import { normalizeDiaryLayers, buildStrokeBands, StrokeBandCanvas, CANONICAL_WIDTH, CANONICAL_HEIGHT, resolveStickerImage, isEmojiSticker, upgradePresetSvgUrl } from '../utils/canvasLayers';
 import DatePickerModal from './DatePickerModal';
 import { triggerHaptic } from '../utils/haptics';
-import PolaroidPhoto from './PolaroidPhoto';
+import PolaroidPhoto, { POLAROID_OUTER_CANONICAL_W, POLAROID_OUTER_CANONICAL_H } from './PolaroidPhoto';
 import { getKoreanHoliday } from '../utils/holidays';
 
 const MONTH_NAMES_EN = [
@@ -136,9 +136,9 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
 
       hasNonTextContent = true;
       const isPhoto = sticker.isPhoto || sticker.type === 'photo';
-      const defaultH = isPhoto ? 220 : isTape ? 24 : 56;
+      const defaultH = isPhoto ? POLAROID_OUTER_CANONICAL_H : isTape ? 24 : 56;
       const baseH = isPhoto
-        ? 220
+        ? POLAROID_OUTER_CANONICAL_H
         : isTape
         ? Math.min(28, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH)
         : Math.min(56, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH);
@@ -682,7 +682,14 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                   key={sticker.id || `st-${idx}`}
                   style={{
                     position: 'absolute',
-                    left: `${sticker.x || 0}px`,
+                    left: `${
+                      (sticker.isPhoto || sticker.type === 'photo') &&
+                      (sticker.scale || 1) === 1 &&
+                      (sticker.x || 0) > 0 &&
+                      (sticker.width || 0) < POLAROID_OUTER_CANONICAL_W
+                        ? 0
+                        : (sticker.x || 0)
+                    }px`,
                     top: `${sticker.y || 0}px`,
                     zIndex: typeof sticker.layerOrder === 'number' ? sticker.layerOrder : idx + 1,
                     transform: `rotate(${sticker.rotation || 0}deg) scale(${sticker.scale || 1})`,
@@ -700,9 +707,13 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                           <PolaroidPhoto
                             src={resolvedImg}
                             caption={sticker.caption || ''}
-                            fallbackDate={diary?.date || ''}
-                            photoWidthPx={168}
+                            captionFontFamily={sticker.captionFontFamily || "'Paperlogy', sans-serif"}
+                            captionFontWeight={sticker.captionFontWeight}
+                            captionFontSize={sticker.captionFontSize || 18}
+                            captionAlign={sticker.captionAlign || 'center'}
+                            outerWidthPx={POLAROID_OUTER_CANONICAL_W}
                             scaleRatio={1}
+                            isViewMode={true}
                           />
                         );
                       }

@@ -24,7 +24,7 @@ import {
   ImagePlus,
   Loader2
 } from 'lucide-react';
-import { PEN_TOOLS, PAPER_STYLES, FONTS } from '../constants';
+import { PEN_TOOLS, PAPER_STYLES, FONTS, FONT_SIZES } from '../constants';
 import {
   subscribeToDecorations,
   subscribeToCategories,
@@ -47,7 +47,7 @@ import StickerPalette from './StickerPalette';
 import PaperSelectModal from './PaperSelectModal';
 import DatePickerModal from './DatePickerModal';
 import RepStickerFullscreenModal from './RepStickerFullscreenModal';
-import PolaroidPhoto from './PolaroidPhoto';
+import PolaroidPhoto, { POLAROID_OUTER_CANONICAL_W, POLAROID_OUTER_CANONICAL_H } from './PolaroidPhoto';
 import { triggerHaptic } from '../utils/haptics';
 
 function isImageAsset(val) {
@@ -262,11 +262,15 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
             const stickerScale = sticker.scale || 1;
             const stickerRotation = sticker.rotation || 0;
             const stickerZIndex = typeof sticker.layerOrder === 'number' ? sticker.layerOrder : idx + 1;
-            const leftPercent = ((sticker.x || 0) / CANONICAL_WIDTH) * 100;
-            const topPx = Math.round((sticker.y || 0) * scaleRatio);
             const isTape = sticker.category === 'tape' || sticker.type === 'tape';
             const isPhoto = sticker.isPhoto || sticker.type === 'photo';
-            const basePixelW = isTape ? 112 : isPhoto ? 168 : 56;
+            const effectiveX =
+              isPhoto && stickerScale === 1 && (sticker.x || 0) > 0 && (sticker.width || 0) < POLAROID_OUTER_CANONICAL_W
+                ? 0
+                : (sticker.x || 0);
+            const leftPercent = (effectiveX / CANONICAL_WIDTH) * 100;
+            const topPx = Math.round((sticker.y || 0) * scaleRatio);
+            const basePixelW = isTape ? 112 : isPhoto ? POLAROID_OUTER_CANONICAL_W : 56;
             const scaledPixelW = Math.max(24, Math.round(basePixelW * scaleRatio));
             const resolvedImg = resolveStickerImage(sticker);
 
@@ -288,9 +292,13 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                     <PolaroidPhoto
                       src={resolvedImg}
                       caption={sticker.caption || ''}
-                      fallbackDate={diary?.date || ''}
-                      photoWidthPx={scaledPixelW}
+                      captionFontFamily={sticker.captionFontFamily || "'Paperlogy', sans-serif"}
+                      captionFontWeight={sticker.captionFontWeight}
+                      captionFontSize={sticker.captionFontSize || 18}
+                      captionAlign={sticker.captionAlign || 'center'}
+                      outerWidthPx={scaledPixelW}
                       scaleRatio={scaleRatio}
+                      isViewMode={true}
                     />
                   ) : (
                     <img
@@ -719,7 +727,8 @@ export default function DiaryCanvas({
     (activeStickers || []).forEach((s) => {
       if (!s) return;
       const isTape = s.category === 'tape' || s.type === 'tape';
-      const approxH = (s.height || (isTape ? 32 : 60)) * (s.scale || 1);
+      const isPhoto = s.isPhoto || s.type === 'photo';
+      const approxH = (isPhoto ? POLAROID_OUTER_CANONICAL_H : (s.height || (isTape ? 32 : 60))) * (s.scale || 1);
       const bottom = ((s.y || 0) + approxH) * scaleRatio;
       if (bottom > maxY) maxY = bottom;
     });
@@ -791,6 +800,95 @@ export default function DiaryCanvas({
   useEffect(() => { scaleRatioRef.current = scaleRatio; }, [scaleRatio]);
   const keyboardOffsetRef = useRef(keyboardOffset);
   useEffect(() => { keyboardOffsetRef.current = keyboardOffset; }, [keyboardOffset]);
+
+  // 폴라로이드 하단 텍스트 입력 시 자동 스크롤 및 입력 완료 시 원 위치 복원 관리
+  const [isEditingPhotoCaption, setIsEditingPhotoCaption] = useState(false);
+  const isEditingPhotoCaptionRef = useRef(false);
+  const prePhotoCaptionScrollTopRef = useRef(null);
+  const photoCaptionTargetRef = useRef(null);
+  const prevKeyboardActiveRef = useRef(false);
+
+  const ensurePhotoCaptionVisible = useCallback((options = {}) => {
+    const scrollEl = scrollContainerRef.current;
+    if (!scrollEl) return;
+    const targetEl =
+      photoCaptionTargetRef.current ||
+      canvasContainerRef.current?.querySelector('.diary-photo-chin');
+    if (!targetEl) return;
+
+    const scrollRect = scrollEl.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    if (targetRect.height <= 0) return;
+
+    const currentScrollTop = scrollEl.scrollTop;
+    const chinTopInScroll = (targetRect.top - scrollRect.top) + currentScrollTop;
+    const chinBottomInScroll = (targetRect.bottom - scrollRect.top) + currentScrollTop;
+
+    const toolbarRect = bottomToolbarRef.current?.getBoundingClientRect();
+    const toolbarGap = 12;
+    const kbOffset = keyboardOffsetRef.current || 0;
+    const safeVisibleHeight =
+      toolbarRect && toolbarRect.height > 0 && toolbarRect.top > scrollRect.top + 80
+        ? Math.max(80, Math.round(toolbarRect.top - scrollRect.top - toolbarGap))
+        : Math.max(80, scrollEl.clientHeight - (kbOffset > 0 ? 74 : 136));
+
+    let nextScrollTop = null;
+    if (chinBottomInScroll > currentScrollTop + safeVisibleHeight) {
+      nextScrollTop = Math.max(0, Math.round(chinBottomInScroll - safeVisibleHeight));
+    } else if (chinTopInScroll < currentScrollTop + 12) {
+      nextScrollTop = Math.max(0, Math.round(chinTopInScroll - 16));
+    }
+
+    if (nextScrollTop !== null && Math.abs(nextScrollTop - currentScrollTop) >= 1) {
+      if (options.instant) {
+        scrollEl.scrollTop = nextScrollTop;
+      } else {
+        scrollEl.scrollTo({ top: nextScrollTop, behavior: 'smooth' });
+      }
+    }
+
+    if (!document.body?.classList.contains('is-list-view')) {
+      if (window.scrollY > 2 || window.scrollX > 2) {
+        window.scrollTo(0, 0);
+      }
+    }
+  }, []);
+
+  const handlePhotoCaptionEditStart = useCallback((targetEl) => {
+    if (!isEditingPhotoCaptionRef.current && prePhotoCaptionScrollTopRef.current === null) {
+      prePhotoCaptionScrollTopRef.current = scrollContainerRef.current
+        ? scrollContainerRef.current.scrollTop
+        : 0;
+    }
+    isEditingPhotoCaptionRef.current = true;
+    setIsEditingPhotoCaption(true);
+    if (targetEl) {
+      photoCaptionTargetRef.current = targetEl;
+    }
+    setTimeout(() => ensurePhotoCaptionVisible(), 60);
+    setTimeout(() => ensurePhotoCaptionVisible(), 220);
+    setTimeout(() => ensurePhotoCaptionVisible(), 400);
+  }, [ensurePhotoCaptionVisible]);
+
+  const handlePhotoCaptionEditEnd = useCallback(() => {
+    const savedScrollTop = prePhotoCaptionScrollTopRef.current;
+    isEditingPhotoCaptionRef.current = false;
+    setIsEditingPhotoCaption(false);
+    photoCaptionTargetRef.current = null;
+    prePhotoCaptionScrollTopRef.current = null;
+
+    if (typeof savedScrollTop === 'number') {
+      setTimeout(() => {
+        const scrollEl = scrollContainerRef.current;
+        if (scrollEl) {
+          scrollEl.scrollTo({
+            top: Math.max(0, savedScrollTop),
+            behavior: 'smooth',
+          });
+        }
+      }, 120);
+    }
+  }, []);
 
   // 캐럿(커서) Y 좌표를 정확히 계산하기 위한 숨김 미러 요소 ref
   const caretMirrorRef = useRef(null);
@@ -976,12 +1074,21 @@ export default function DiaryCanvas({
       const isKeyboardActive = rawDiff > 60;
       const calculatedOffset = isKeyboardActive ? Math.round(rawDiff) : 0;
 
+      const wasKeyboardActive = prevKeyboardActiveRef.current;
+      prevKeyboardActiveRef.current = isKeyboardActive;
       setKeyboardOffset(calculatedOffset);
 
       if (isKeyboardActive && selectedTextIdRef.current) {
         const tid = selectedTextIdRef.current;
         setTimeout(() => ensureTextBlockVisible(tid), 60);
         setTimeout(() => ensureTextBlockVisible(tid), 200);
+      }
+      if (isKeyboardActive && isEditingPhotoCaptionRef.current) {
+        setTimeout(() => ensurePhotoCaptionVisible(), 60);
+        setTimeout(() => ensurePhotoCaptionVisible(), 200);
+      }
+      if (wasKeyboardActive && !isKeyboardActive && prePhotoCaptionScrollTopRef.current !== null && !isEditingPhotoCaptionRef.current) {
+        handlePhotoCaptionEditEnd();
       }
     };
 
@@ -1009,6 +1116,11 @@ export default function DiaryCanvas({
           setTimeout(() => ensureTextBlockVisible(tid), 80);
           setTimeout(() => ensureTextBlockVisible(tid), 250);
           setTimeout(() => ensureTextBlockVisible(tid), 450);
+        }
+        if (isEditingPhotoCaptionRef.current || e.target.classList?.contains('diary-photo-caption-input')) {
+          setTimeout(() => ensurePhotoCaptionVisible(), 80);
+          setTimeout(() => ensurePhotoCaptionVisible(), 260);
+          setTimeout(() => ensurePhotoCaptionVisible(), 450);
         }
       }
     };
@@ -1671,9 +1783,15 @@ export default function DiaryCanvas({
       const compressed = await compressDiaryPhoto(file);
       const uploaded = await uploadDiaryPhoto(user?.uid, compressed.blob, compressed.dataUrl);
 
-      const PHOTO_INNER_W = 168;
-      const PHOTO_OUTER_W = 184; // 168 + 좌우 패딩 16 (비율 약 1 : 1.2)
-      const PHOTO_OUTER_H = 220; // 8 + 168 + 하단 여백 44
+      const PHOTO_OUTER_W = POLAROID_OUTER_CANONICAL_W; // 가로 사이즈 100% 채움 (360)
+      const PHOTO_OUTER_H = POLAROID_OUTER_CANONICAL_H; // 비율 약 1 : 1.17 (422)
+
+      // 사용자 지정 기본 글꼴 & 크기 반영
+      const defaultCaptionFontFamily = editorPrefs?.defaultFontFamily || "'Paperlogy', sans-serif";
+      const matchedCaptionFont = FONTS.find((f) => f.family === defaultCaptionFontFamily);
+      const defaultCaptionFontWeight =
+        matchedCaptionFont?.weight || (defaultCaptionFontFamily.includes('Paperlogy') ? 600 : 'normal');
+      const defaultCaptionFontSize = Number(editorPrefs?.defaultFontSize) || 18;
 
       const prevPhoto = (stickers || []).find((s) => s && (s.isPhoto || s.type === 'photo'));
 
@@ -1691,10 +1809,16 @@ export default function DiaryCanvas({
           category: 'photo',
           imageUrl: uploaded.imageUrl,
           storagePath: uploaded.storagePath || '',
+          x: 0,
           width: PHOTO_OUTER_W,
           height: PHOTO_OUTER_H,
           rotation: 0,
+          scale: 1,
           caption: prevPhoto.caption || '',
+          captionFontFamily: prevPhoto.captionFontFamily || defaultCaptionFontFamily,
+          captionFontWeight: prevPhoto.captionFontWeight || defaultCaptionFontWeight,
+          captionFontSize: prevPhoto.captionFontSize || defaultCaptionFontSize,
+          captionAlign: prevPhoto.captionAlign || 'center',
           layerOrder: getNextLayerOrder(),
         };
         setStickers((prev) => [
@@ -1707,9 +1831,9 @@ export default function DiaryCanvas({
         triggerHaptic('light');
         showToast('폴라로이드 사진이 변경되었습니다.');
       } else {
-        // 신규 사진 추가: 기존 글상자 아래쪽(또는 상단 여백)에 가로 중앙 배치 (회전 없음)
+        // 신규 사진 추가: 기존 글상자 아래쪽(또는 상단 여백)에 가로 100% 확장 배치 (x: 0, 회전 없음)
         const nonEmptyBlocks = (textBlocks || []).filter((tb) => tb && tb.text && tb.text.trim().length > 0);
-        let targetY = 24;
+        let targetY = 16;
         if (nonEmptyBlocks.length > 0) {
           let maxBottom = 0;
           nonEmptyBlocks.forEach((tb) => {
@@ -1720,9 +1844,8 @@ export default function DiaryCanvas({
             const bottom = (tb.y || 0) + elHeightCanonical;
             if (bottom > maxBottom) maxBottom = bottom;
           });
-          targetY = Math.max(24, maxBottom + 16);
+          targetY = Math.max(16, maxBottom + 14);
         }
-        const centeredX = Math.max(12, Math.round((CANONICAL_WIDTH - PHOTO_OUTER_W) / 2));
         const newPhotoId = `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const newPhoto = {
           id: newPhotoId,
@@ -1731,13 +1854,17 @@ export default function DiaryCanvas({
           category: 'photo',
           imageUrl: uploaded.imageUrl,
           storagePath: uploaded.storagePath || '',
-          x: centeredX,
+          x: 0,
           y: targetY,
           width: PHOTO_OUTER_W,
           height: PHOTO_OUTER_H,
           rotation: 0,
           scale: 1,
           caption: '',
+          captionFontFamily: defaultCaptionFontFamily,
+          captionFontWeight: defaultCaptionFontWeight,
+          captionFontSize: defaultCaptionFontSize,
+          captionAlign: 'center',
           layerOrder: getNextLayerOrder(),
         };
         setStickers((prev) => [
@@ -3104,12 +3231,18 @@ export default function DiaryCanvas({
           const invScale = 1 / stickerScale;
           const stickerZIndex = typeof sticker.layerOrder === 'number' ? sticker.layerOrder : idx + 1;
 
-          const leftPercent = ((sticker.x || 0) / CANONICAL_WIDTH) * 100;
-          const topPx = Math.round((sticker.y || 0) * scaleRatio);
           const isTape = sticker.category === 'tape' || sticker.type === 'tape';
           const isPhoto = sticker.isPhoto || sticker.type === 'photo';
-          const basePixelW = isTape ? 112 : isPhoto ? 168 : 56;
-          const scaledPixelW = Math.max(24, Math.round(basePixelW * scaleRatio));
+          const effectiveX =
+            isPhoto && stickerScale === 1 && (sticker.x || 0) > 0 && (sticker.width || 0) < POLAROID_OUTER_CANONICAL_W
+              ? 0
+              : (sticker.x || 0);
+          const leftPercent = (effectiveX / CANONICAL_WIDTH) * 100;
+          const topPx = Math.round((sticker.y || 0) * scaleRatio);
+          const basePixelW = isTape ? 112 : isPhoto ? POLAROID_OUTER_CANONICAL_W : 56;
+          const scaledPixelW = isPhoto
+            ? Math.max(160, Math.round(paperWidth || (POLAROID_OUTER_CANONICAL_W * scaleRatio)))
+            : Math.max(24, Math.round(basePixelW * scaleRatio));
 
           return (
             <div
@@ -3117,11 +3250,11 @@ export default function DiaryCanvas({
               data-object-box="true"
               onPointerDown={(e) => {
                 if (isViewMode) return;
-                handleItemDragStart(e, 'sticker', sticker.id, sticker.x, sticker.y);
+                handleItemDragStart(e, 'sticker', sticker.id, effectiveX, sticker.y);
               }}
               onTouchStart={(e) => {
                 if (isViewMode) return;
-                handleItemDragStart(e, 'sticker', sticker.id, sticker.x, sticker.y);
+                handleItemDragStart(e, 'sticker', sticker.id, effectiveX, sticker.y);
               }}
               onClick={(e) => {
                 if (isViewMode) return;
@@ -3141,7 +3274,7 @@ export default function DiaryCanvas({
                 touchAction: 'none',
                 pointerEvents: isViewMode ? 'none' : 'auto',
                 boxShadow: isSelected && !isViewMode ? '0 0 0 1px rgba(0, 0, 0, 0.2)' : 'none',
-                borderRadius: '5px',
+                borderRadius: isPhoto ? '0px' : '5px',
               }}
               className={`canvas-sticker-item canvas-sticker-category-${sticker.category || (isTape ? 'tape' : isPhoto ? 'photo' : 'sticker')} ${sticker.isGif ? 'canvas-sticker-type-gif' : 'canvas-sticker-type-image'} ${isSelected ? 'sticker-is-selected' : ''} absolute select-none touch-none p-0 ${
                 !isViewMode ? 'cursor-move' : ''
@@ -3194,16 +3327,35 @@ export default function DiaryCanvas({
                 const resolvedImg = resolveStickerImage(sticker);
                 if (resolvedImg) {
                   if (isPhoto) {
+                    const fallbackCaptionFont = editorPrefs?.defaultFontFamily || "'Paperlogy', sans-serif";
+                    const fallbackCaptionFontObj = FONTS.find((f) => f.family === fallbackCaptionFont);
+                    const fallbackCaptionWeight =
+                      fallbackCaptionFontObj?.weight || (fallbackCaptionFont.includes('Paperlogy') ? 600 : 'normal');
+                    const fallbackCaptionSize = Number(editorPrefs?.defaultFontSize) || 18;
+
                     return (
                       <PolaroidPhoto
                         src={resolvedImg}
                         caption={sticker.caption || ''}
-                        fallbackDate={activeDate}
-                        photoWidthPx={scaledPixelW}
+                        captionFontFamily={sticker.captionFontFamily || fallbackCaptionFont}
+                        captionFontWeight={sticker.captionFontWeight || fallbackCaptionWeight}
+                        captionFontSize={sticker.captionFontSize || fallbackCaptionSize}
+                        captionAlign={sticker.captionAlign || 'center'}
+                        outerWidthPx={scaledPixelW}
                         scaleRatio={scaleRatio}
                         alt={sticker.label || '일기 폴라로이드 사진'}
-                        editable={isSelected && !isViewMode}
+                        isViewMode={isViewMode}
+                        editable={!isViewMode}
+                        onSelectPhoto={() => {
+                          if (isViewMode) return;
+                          bringStickerToFront(sticker.id);
+                          setSelectedStickerId(sticker.id);
+                          setSelectedTextId(null);
+                          setActiveToolMode('photo');
+                        }}
                         onChangeCaption={(nextCaption) => updateSticker(sticker.id, { caption: nextCaption })}
+                        onCaptionEditStart={handlePhotoCaptionEditStart}
+                        onCaptionEditEnd={handlePhotoCaptionEditEnd}
                       />
                     );
                   }
@@ -3591,7 +3743,7 @@ export default function DiaryCanvas({
             </div>
           )}
 
-          {/* 사진 모드 상세 컨트롤 (v2.0: 최대 1장 제한 · 변경 / 삭제) */}
+          {/* 사진 모드 상세 컨트롤 (v2.0: 캡션 폰트/크기/정렬 + 사진 변경/삭제, 최대 1장 제한) */}
           {activeToolMode === 'photo' && (
             <div className="editor-photo-sub-controls flex flex-col w-full gap-1.5 animate-fadeIn text-xs sm:text-sm">
               {isUploadingPhoto ? (
@@ -3599,37 +3751,146 @@ export default function DiaryCanvas({
                   <Loader2 className="w-4 h-4 animate-spin text-black" />
                   <span>사진을 불러오는 중...</span>
                 </div>
-              ) : existingPhoto ? (
-                <div className="flex flex-col gap-1.5 w-full">
-                  <div className="flex items-center justify-between px-1 text-[11px] text-neutral-500">
-                    <span className="font-semibold text-neutral-700">사진 1/1장 첨부됨</span>
-                    <span>하단 날짜를 탭해 메모 수정</span>
+              ) : existingPhoto ? (() => {
+                const activeCapFont =
+                  existingPhoto.captionFontFamily || editorPrefs?.defaultFontFamily || "'Paperlogy', sans-serif";
+                const activeCapSize =
+                  existingPhoto.captionFontSize || Number(editorPrefs?.defaultFontSize) || 18;
+                const activeCapAlign = existingPhoto.captionAlign || 'center';
+
+                return (
+                  <div className="flex flex-col gap-1.5 w-full">
+                    {/* 1줄: 폴라로이드 텍스트 폰트 · 크기 · 정렬 컨트롤 */}
+                    <div className="flex items-center justify-between w-full space-x-1.5 overflow-x-auto no-scrollbar">
+                      {/* 폰트 선택 드롭다운 */}
+                      <select
+                        value={activeCapFont}
+                        onChange={(e) => {
+                          const selectedFamily = e.target.value;
+                          const fontObj = FONTS.find((f) => f.family === selectedFamily);
+                          updateSticker(existingPhoto.id, {
+                            captionFontFamily: selectedFamily,
+                            captionFontWeight:
+                              fontObj?.weight || (selectedFamily.includes('Paperlogy') ? 600 : 'normal'),
+                          });
+                        }}
+                        aria-label="폴라로이드 글꼴 선택"
+                        className="editor-photo-font-select flex-1 min-w-[92px] bg-[#F8F8F8] rounded-xl border border-neutral-200/90 px-2 py-1.5 text-xs text-neutral-800 font-medium cursor-pointer outline-none"
+                      >
+                        {FONTS.map((f) => (
+                          <option key={f.id} value={f.family}>{f.name}</option>
+                        ))}
+                      </select>
+
+                      {/* 글자 크기 드롭다운 */}
+                      <select
+                        value={activeCapSize}
+                        onChange={(e) => updateSticker(existingPhoto.id, { captionFontSize: Number(e.target.value) })}
+                        aria-label="폴라로이드 글자 크기 선택"
+                        className="editor-photo-size-select bg-[#F8F8F8] rounded-xl border border-neutral-200/90 px-2 py-1.5 text-xs text-neutral-800 font-medium cursor-pointer outline-none shrink-0"
+                      >
+                        {FONT_SIZES.map((sz) => (
+                          <option key={sz} value={sz}>{sz}px</option>
+                        ))}
+                      </select>
+
+                      {/* 정렬 버튼 그룹 (왼쪽 / 가운데 / 오른쪽) */}
+                      <div className="flex items-center bg-[#F8F8F8] rounded-xl border border-neutral-200/90 p-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            updateSticker(existingPhoto.id, { captionAlign: 'left' });
+                          }}
+                          className={`editor-photo-align-btn p-1.5 rounded-lg transition cursor-pointer ${
+                            activeCapAlign === 'left' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'
+                          }`}
+                          title="왼쪽 정렬"
+                          aria-label="폴라로이드 왼쪽 정렬"
+                        >
+                          <AlignLeft size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            updateSticker(existingPhoto.id, { captionAlign: 'center' });
+                          }}
+                          className={`editor-photo-align-btn p-1.5 rounded-lg transition cursor-pointer ${
+                            activeCapAlign === 'center' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'
+                          }`}
+                          title="가운데 정렬"
+                          aria-label="폴라로이드 가운데 정렬"
+                        >
+                          <AlignCenter size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            updateSticker(existingPhoto.id, { captionAlign: 'right' });
+                          }}
+                          className={`editor-photo-align-btn p-1.5 rounded-lg transition cursor-pointer ${
+                            activeCapAlign === 'right' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'
+                          }`}
+                          title="오른쪽 정렬"
+                          aria-label="폴라로이드 오른쪽 정렬"
+                        >
+                          <AlignRight size={14} />
+                        </button>
+                      </div>
+
+                      {/* 키보드 입력 중일 때 빠른 입력 완료 버튼 */}
+                      {isEditingPhotoCaption && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('light');
+                            if (document.activeElement instanceof HTMLElement) {
+                              document.activeElement.blur();
+                            }
+                            handlePhotoCaptionEditEnd();
+                          }}
+                          className="editor-photo-caption-done-btn px-2.5 py-1.5 rounded-xl bg-black text-white text-xs font-bold shrink-0 active:scale-95 transition cursor-pointer"
+                          title="텍스트 입력 완료"
+                        >
+                          완료
+                        </button>
+                      )}
+                    </div>
+
+                    {/* 2줄: 사진 변경 / 삭제 (키보드가 올라와 있을 때는 숨겨 입력 공간 확보) */}
+                    {keyboardOffset <= 0 && (
+                      <div className="flex items-center gap-1.5 w-full pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('light');
+                            galleryInputRef.current?.click();
+                          }}
+                          className="editor-photo-gallery-btn flex-1 py-1.5 px-3 rounded-xl bg-[#F8F8F8] text-neutral-800 hover:bg-neutral-200/70 border border-neutral-200/70 active:scale-95 transition flex items-center justify-center space-x-1.5 font-medium text-xs cursor-pointer"
+                          title="사진 변경 (사진 보관함 / 사진 찍기 / 파일 선택)"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" strokeWidth={2.2} />
+                          <span>사진 변경</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleDeleteExistingPhoto}
+                          className="editor-photo-delete-btn py-1.5 px-3.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 border border-red-200/60 active:scale-95 transition flex items-center justify-center space-x-1 font-medium text-xs cursor-pointer shrink-0"
+                          title="첨부된 사진 삭제"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" strokeWidth={2.2} />
+                          <span>삭제</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1.5 w-full">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic('light');
-                        galleryInputRef.current?.click();
-                      }}
-                      className="editor-photo-gallery-btn flex-1 py-1.5 px-3 rounded-xl bg-[#F8F8F8] text-neutral-800 hover:bg-neutral-200/70 border border-neutral-200/70 active:scale-95 transition flex items-center justify-center space-x-1.5 font-medium text-xs cursor-pointer"
-                      title="사진 변경 (사진 보관함 / 사진 찍기 / 파일 선택)"
-                    >
-                      <ImageIcon className="w-3.5 h-3.5" strokeWidth={2.2} />
-                      <span>사진 변경</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDeleteExistingPhoto}
-                      className="editor-photo-delete-btn py-1.5 px-3.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 border border-red-200/60 active:scale-95 transition flex items-center justify-center space-x-1 font-medium text-xs cursor-pointer shrink-0"
-                      title="첨부된 사진 삭제"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" strokeWidth={2.2} />
-                      <span>삭제</span>
-                    </button>
-                  </div>
-                </div>
-              ) : null}
+                );
+              })() : null}
             </div>
           )}
 

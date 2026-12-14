@@ -350,16 +350,16 @@ canvas {
  * 폴라로이드 사진 프레임 & 빈티지 필름 필터 (v2.0)
  * ============================================================================== */
 .diary-photo-polaroid {
-  background-color: #FAF8F5;
-  border: 1px solid rgba(220, 212, 198, 0.85);
-  border-radius: 3px;
+  background-color: #FEFEFE;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 0;
   box-shadow: none;
   box-sizing: border-box;
 }
 
 .diary-photo-window {
-  border-radius: 1.5px;
-  box-shadow: inset 0 0 0 1px rgba(40, 32, 22, 0.06);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* 빈티지 색감 필터: 대비 살짝 낮춤 + 따뜻한 세피아/옐로우 틴트 */
