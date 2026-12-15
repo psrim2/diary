@@ -715,6 +715,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                             captionFontWeight={sticker.captionFontWeight}
                             captionFontSize={sticker.captionFontSize || 18}
                             captionAlign={sticker.captionAlign || 'right'}
+                            filterPresetId={sticker.filterPresetId}
+                            filterParams={sticker.filterParams}
                             outerWidthPx={POLAROID_OUTER_CANONICAL_W}
                             scaleRatio={1}
                             isViewMode={true}

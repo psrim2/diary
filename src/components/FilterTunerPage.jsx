@@ -13,12 +13,15 @@ import {
   ShieldAlert,
   Loader2,
   CloudUpload,
+  Plus,
+  Star,
+  Trash2,
 } from 'lucide-react';
 import {
   DEFAULT_FILTER_PARAMS,
   FILTER_SLIDER_SPECS,
-  getActivePolaroidFilterParams,
-  areFilterParamsEqual,
+  getPolaroidFilterLibrary,
+  areFilterLibrariesEqual,
   preparePreviewBufferFromFile,
   createSamplePreviewBuffer,
   renderFilteredToCanvas,
@@ -29,9 +32,20 @@ import {
   loginWithGoogle,
   handleRedirectLoginResult,
   subscribeToPolaroidFilterConfig,
-  savePolaroidFilterConfig,
+  savePolaroidFilterLibrary,
 } from '../firebase';
 import { triggerHaptic } from '../utils/haptics';
+
+function cloneLibrary(lib) {
+  return {
+    presets: (lib?.presets || []).map((p) => ({
+      ...p,
+      params: { ...p.params },
+    })),
+    defaultPresetId: lib?.defaultPresetId || lib?.presets?.[0]?.id || 'default',
+    updatedAtMs: lib?.updatedAtMs || 0,
+  };
+}
 
 export default function FilterTunerPage({ onBack }) {
   // 관리자 계정(psrim2@gmail.com) 인증 가드 상태
@@ -40,12 +54,23 @@ export default function FilterTunerPage({ onBack }) {
   const [authError, setAuthError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  // 현재 앱에 실시간 적용 중인 필터 수치 + 사용자가 편집 중인 수치
-  const [appliedParams, setAppliedParams] = useState(() => ({ ...getActivePolaroidFilterParams() }));
-  const [params, setParams] = useState(() => ({ ...getActivePolaroidFilterParams() }));
+  // 현재 앱에 실시간 적용 중인 필터 프리셋 라이브러리 + 편집 중인 드래프트 라이브러리
+  const [savedLibrary, setSavedLibrary] = useState(() => cloneLibrary(getPolaroidFilterLibrary()));
+  const [draftPresets, setDraftPresets] = useState(() => cloneLibrary(getPolaroidFilterLibrary()).presets);
+  const [draftDefaultPresetId, setDraftDefaultPresetId] = useState(
+    () => getPolaroidFilterLibrary().defaultPresetId
+  );
+  const [selectedPresetId, setSelectedPresetId] = useState(
+    () => getPolaroidFilterLibrary().defaultPresetId
+  );
   const [isApplying, setIsApplying] = useState(false);
-  const [lastAppliedAtMs, setLastAppliedAtMs] = useState(0);
+  const [lastAppliedAtMs, setLastAppliedAtMs] = useState(() => getPolaroidFilterLibrary().updatedAtMs || 0);
   const hasUserEditedRef = useRef(false);
+  const presetNameInputRef = useRef(null);
+
+  const selectedPreset =
+    draftPresets.find((p) => p.id === selectedPresetId) || draftPresets[0];
+  const params = selectedPreset?.params || DEFAULT_FILTER_PARAMS;
 
   const [imageMeta, setImageMeta] = useState(null); // { name, width, height, originalWidth, originalHeight }
   const [isLoadingImage, setIsLoadingImage] = useState(false);
@@ -86,16 +111,21 @@ export default function FilterTunerPage({ onBack }) {
     Boolean(user) &&
     (user.email || '').trim().toLowerCase() === ADMIN_EMAIL.trim().toLowerCase();
 
-  // 2. 관리자 인증 완료 시 Firestore 전역 폴라로이드 필터 설정 실시간 구독
+  // 2. 관리자 인증 완료 시 Firestore 전역 폴라로이드 필터 프리셋 라이브러리 실시간 구독
   useEffect(() => {
     if (!isAuthorizedAdmin) return;
-    const unsub = subscribeToPolaroidFilterConfig((liveParams, meta) => {
-      setAppliedParams({ ...liveParams });
-      if (meta?.updatedAtMs) {
-        setLastAppliedAtMs(meta.updatedAtMs);
+    const unsub = subscribeToPolaroidFilterConfig((liveLibrary, meta) => {
+      const cloned = cloneLibrary(liveLibrary);
+      setSavedLibrary(cloned);
+      if (meta?.updatedAtMs || cloned.updatedAtMs) {
+        setLastAppliedAtMs(meta?.updatedAtMs || cloned.updatedAtMs);
       }
       if (!hasUserEditedRef.current) {
-        setParams({ ...liveParams });
+        setDraftPresets(cloned.presets);
+        setDraftDefaultPresetId(cloned.defaultPresetId);
+        setSelectedPresetId((prevId) =>
+          cloned.presets.some((p) => p.id === prevId) ? prevId : cloned.defaultPresetId
+        );
       }
     });
     return () => unsub();
@@ -222,28 +252,101 @@ export default function FilterTunerPage({ onBack }) {
   };
 
   const handleSliderChange = (key, value) => {
+    if (!selectedPreset) return;
     const numeric = Number(value);
     hasUserEditedRef.current = true;
-    setParams((prev) => {
-      if (prev[key] === numeric) return prev;
-      return { ...prev, [key]: numeric };
+    setDraftPresets((prev) =>
+      prev.map((preset) => {
+        if (preset.id !== selectedPreset.id) return preset;
+        if (preset.params[key] === numeric) return preset;
+        return {
+          ...preset,
+          params: { ...preset.params, [key]: numeric },
+        };
+      })
+    );
+  };
+
+  const handleRenamePreset = (nextName) => {
+    if (!selectedPreset) return;
+    hasUserEditedRef.current = true;
+    setDraftPresets((prev) =>
+      prev.map((preset) =>
+        preset.id === selectedPreset.id ? { ...preset, name: nextName } : preset
+      )
+    );
+  };
+
+  const handleAddNewPreset = () => {
+    triggerHaptic('light');
+    hasUserEditedRef.current = true;
+    const newId = `preset_${Date.now()}`;
+    const newName = `필터 ${draftPresets.length + 1}`;
+    const newPreset = {
+      id: newId,
+      name: newName,
+      params: { ...DEFAULT_FILTER_PARAMS },
+      updatedAtMs: Date.now(),
+    };
+    setDraftPresets((prev) => [...prev, newPreset]);
+    setSelectedPresetId(newId);
+    setShowOriginal(false);
+    showToast(`'${newName}' 프리셋을 추가했습니다. 수치를 조절한 뒤 적용해 주세요.`);
+    requestAnimationFrame(() => {
+      presetNameInputRef.current?.focus();
+      presetNameInputRef.current?.select();
     });
   };
 
-  const handleResetAll = () => {
+  const handleSetDefaultPreset = () => {
+    if (!selectedPreset || draftDefaultPresetId === selectedPreset.id) return;
     triggerHaptic('light');
     hasUserEditedRef.current = true;
-    setParams({ ...DEFAULT_FILTER_PARAMS });
+    setDraftDefaultPresetId(selectedPreset.id);
+    showToast(`'${selectedPreset.name || '필터'}'을(를) 새 사진 기본 필터로 지정했습니다.`);
+  };
+
+  const handleDeleteSelectedPreset = () => {
+    if (!selectedPreset || draftPresets.length <= 1) return;
+    triggerHaptic('light');
+    hasUserEditedRef.current = true;
+    const removedName = selectedPreset.name || '필터';
+    const nextList = draftPresets.filter((p) => p.id !== selectedPreset.id);
+    setDraftPresets(nextList);
+    const nextSelected = nextList[0];
+    setSelectedPresetId(nextSelected.id);
+    if (draftDefaultPresetId === selectedPreset.id) {
+      setDraftDefaultPresetId(nextSelected.id);
+    }
+    showToast(`'${removedName}' 프리셋을 삭제했습니다. 적용 버튼으로 반영하세요.`);
+  };
+
+  const handleResetAll = () => {
+    if (!selectedPreset) return;
+    triggerHaptic('light');
+    hasUserEditedRef.current = true;
+    setDraftPresets((prev) =>
+      prev.map((preset) =>
+        preset.id === selectedPreset.id
+          ? { ...preset, params: { ...DEFAULT_FILTER_PARAMS } }
+          : preset
+      )
+    );
     setShowOriginal(false);
-    showToast('모든 수치가 0으로 초기화되었습니다. (미적용 상태)');
+    showToast('선택된 프리셋의 모든 수치가 0으로 초기화되었습니다.');
   };
 
   const handleRestoreApplied = () => {
     triggerHaptic('light');
     hasUserEditedRef.current = false;
-    setParams({ ...appliedParams });
+    const cloned = cloneLibrary(savedLibrary);
+    setDraftPresets(cloned.presets);
+    setDraftDefaultPresetId(cloned.defaultPresetId);
+    setSelectedPresetId((prevId) =>
+      cloned.presets.some((p) => p.id === prevId) ? prevId : cloned.defaultPresetId
+    );
     setShowOriginal(false);
-    showToast('현재 앱에 적용된 수치를 불러왔습니다.');
+    showToast('현재 앱에 적용된 프리셋 목록을 불러왔습니다.');
   };
 
   const handleApplyToApp = async () => {
@@ -251,15 +354,27 @@ export default function FilterTunerPage({ onBack }) {
     triggerHaptic('medium');
     setIsApplying(true);
     try {
-      const result = await savePolaroidFilterConfig(params);
+      const normalizedPresets = draftPresets.map((p, idx) => ({
+        ...p,
+        name: String(p.name || '').trim().slice(0, 24) || `필터 ${idx + 1}`,
+      }));
+      const result = await savePolaroidFilterLibrary({
+        presets: normalizedPresets,
+        defaultPresetId: draftDefaultPresetId,
+      });
       hasUserEditedRef.current = false;
-      setAppliedParams({ ...result.params });
-      setParams({ ...result.params });
+      const savedCloned = cloneLibrary(result.library);
+      setSavedLibrary(savedCloned);
+      setDraftPresets(savedCloned.presets);
+      setDraftDefaultPresetId(savedCloned.defaultPresetId);
+      setSelectedPresetId((prevId) =>
+        savedCloned.presets.some((p) => p.id === prevId) ? prevId : savedCloned.defaultPresetId
+      );
       if (result.updatedAtMs) {
         setLastAppliedAtMs(result.updatedAtMs);
       }
       if (result.savedToCloud) {
-        showToast('앱 전체 폴라로이드에 즉시 적용되었습니다!', 'success');
+        showToast(`필터 ${savedCloned.presets.length}개가 앱 전체에 즉시 적용되었습니다!`, 'success');
       } else if (result.queuedOffline) {
         showToast('현재 기기에 즉시 적용됨 (온라인 연결 시 자동 동기화)', 'success');
       } else {
@@ -333,7 +448,14 @@ export default function FilterTunerPage({ onBack }) {
   };
 
   const hasModifiedAny = Object.values(params).some((v) => v !== 0);
-  const hasUnsavedChanges = !areFilterParamsEqual(params, appliedParams);
+  const draftLibrarySnapshot = {
+    presets: draftPresets.map((p, idx) => ({
+      ...p,
+      name: String(p.name || '').trim().slice(0, 24) || `필터 ${idx + 1}`,
+    })),
+    defaultPresetId: draftDefaultPresetId,
+  };
+  const hasUnsavedChanges = !areFilterLibrariesEqual(draftLibrarySnapshot, savedLibrary);
 
   // 인증 확인 중 로딩 화면
   if (isAuthLoading) {
@@ -616,33 +738,126 @@ export default function FilterTunerPage({ onBack }) {
         {/* [우측 / 하단] 실시간 색감 조절 슬라이더 & JSON 복사 패널 */}
         {/* ============================================================== */}
         <aside className="filter-tuner-controls-panel flex-1 min-h-0 flex flex-col bg-white/95 lg:bg-[#FAFAFA] overflow-hidden">
-          {/* 패널 헤더 */}
-          <div className="px-4 sm:px-5 py-3 border-b border-neutral-200/80 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <SlidersHorizontal size={14} className="text-neutral-700 shrink-0" />
-              <span className="text-xs font-extrabold text-neutral-900 truncate">색감 파라미터 (8종)</span>
+          {/* 저장된 필터 프리셋 선택 및 추가 바 */}
+          <div className="filter-tuner-presets-section px-4 sm:px-5 py-2.5 border-b border-neutral-200/80 bg-neutral-50/70 space-y-2 shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <SlidersHorizontal size={13} className="text-neutral-700 shrink-0" />
+                <span className="text-xs font-extrabold text-neutral-900 truncate">
+                  저장된 필터 ({draftPresets.length})
+                </span>
+                {hasUnsavedChanges ? (
+                  <span className="filter-tuner-status-badge inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    미적용
+                  </span>
+                ) : (
+                  <span className="filter-tuner-status-badge inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    적용 중
+                  </span>
+                )}
+              </div>
               {hasUnsavedChanges ? (
-                <span className="filter-tuner-status-badge inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  미적용
-                </span>
+                <button
+                  type="button"
+                  onClick={handleRestoreApplied}
+                  className="text-[10px] font-bold text-neutral-600 hover:text-black underline underline-offset-2 shrink-0 cursor-pointer"
+                >
+                  적용값 복원
+                </button>
               ) : (
-                <span className="filter-tuner-status-badge inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  적용 중
-                </span>
+                <span className="text-[10px] text-neutral-400 shrink-0">수치 클릭 시 0 초기화</span>
               )}
             </div>
-            {hasUnsavedChanges ? (
+
+            {/* 프리셋 칩 목록 + 새 프리셋 추가 버튼 */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {draftPresets.map((preset) => {
+                const isSelected = preset.id === selectedPreset?.id;
+                const isDefault = preset.id === draftDefaultPresetId;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setSelectedPresetId(preset.id);
+                      setShowOriginal(false);
+                    }}
+                    className={`filter-tuner-preset-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border ${
+                      isSelected
+                        ? 'bg-black text-white border-black shadow-2xs'
+                        : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400'
+                    }`}
+                  >
+                    {isDefault && (
+                      <Star
+                        size={10}
+                        className={isSelected ? 'fill-amber-300 text-amber-300' : 'fill-amber-400 text-amber-400'}
+                      />
+                    )}
+                    <span className="max-w-[96px] truncate">{preset.name || '이름 없음'}</span>
+                  </button>
+                );
+              })}
+
               <button
                 type="button"
-                onClick={handleRestoreApplied}
-                className="text-[10px] font-bold text-neutral-600 hover:text-black underline underline-offset-2 shrink-0 cursor-pointer"
+                onClick={handleAddNewPreset}
+                className="filter-tuner-add-preset-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-neutral-800 border border-dashed border-neutral-400 hover:border-black hover:bg-neutral-100 active:scale-95 transition flex items-center gap-1 cursor-pointer"
+                title="새 필터 프리셋 추가"
               >
-                적용값 복원
+                <Plus size={12} strokeWidth={2.5} />
+                <span>새 필터</span>
               </button>
-            ) : (
-              <span className="text-[10px] text-neutral-400 shrink-0">수치 클릭 시 0 초기화</span>
+            </div>
+
+            {/* 선택된 프리셋 이름 편집 · 기본 지정 · 삭제 */}
+            {selectedPreset && (
+              <div className="flex items-center gap-1.5 pt-0.5">
+                <input
+                  ref={presetNameInputRef}
+                  type="text"
+                  maxLength={24}
+                  value={selectedPreset.name}
+                  onChange={(e) => handleRenamePreset(e.target.value)}
+                  placeholder="필터 이름 (예: 따뜻한 필름)"
+                  aria-label="필터 프리셋 이름"
+                  className="filter-tuner-preset-name-input flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-white border border-neutral-200 focus:border-black text-xs font-bold text-neutral-900 outline-none select-text"
+                />
+                <button
+                  type="button"
+                  onClick={handleSetDefaultPreset}
+                  disabled={draftDefaultPresetId === selectedPreset.id}
+                  className={`filter-tuner-set-default-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition flex items-center gap-1 cursor-pointer ${
+                    draftDefaultPresetId === selectedPreset.id
+                      ? 'bg-neutral-900 text-white border-neutral-900 cursor-default'
+                      : 'bg-white text-neutral-700 border-neutral-200 hover:border-neutral-400 active:scale-95'
+                  }`}
+                  title="새 사진 첨부 시 기본 적용될 필터로 지정"
+                >
+                  <Star
+                    size={12}
+                    className={
+                      draftDefaultPresetId === selectedPreset.id
+                        ? 'fill-amber-300 text-amber-300'
+                        : 'text-neutral-500'
+                    }
+                  />
+                  <span>{draftDefaultPresetId === selectedPreset.id ? '기본' : '기본 지정'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteSelectedPreset}
+                  disabled={draftPresets.length <= 1}
+                  className="filter-tuner-delete-preset-btn shrink-0 p-1.5 rounded-xl border border-neutral-200 bg-white hover:bg-red-50 hover:border-red-200 hover:text-red-600 disabled:opacity-35 disabled:cursor-not-allowed text-neutral-500 transition cursor-pointer"
+                  title={draftPresets.length <= 1 ? '최소 1개의 프리셋이 필요합니다' : '현재 프리셋 삭제'}
+                  aria-label="현재 프리셋 삭제"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
             )}
           </div>
 

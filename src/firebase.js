@@ -35,9 +35,11 @@ import {
   deleteObject,
 } from 'firebase/storage';
 import {
-  getActivePolaroidFilterParams,
+  getPolaroidFilterLibrary,
+  getDefaultPolaroidPreset,
+  sanitizePolaroidFilterLibrary,
   sanitizePolaroidFilterParams,
-  setActivePolaroidFilterParams,
+  setPolaroidFilterLibrary,
 } from './utils/polaroidFilterEngine';
 
 // 관리자 전용 허용 이메일
@@ -458,12 +460,13 @@ export function subscribeToUserSettings(uid, onUpdate) {
       if (docSnap.exists()) {
         const data = docSnap.data();
         if (
-          data?.polaroidFilterParams &&
+          (data?.polaroidFilterLibrary || data?.polaroidFilterParams) &&
           typeof data.polaroidFilterUpdatedAtMs === 'number' &&
           data.polaroidFilterUpdatedAtMs > lastCloudPolaroidFilterMs
         ) {
           lastCloudPolaroidFilterMs = data.polaroidFilterUpdatedAtMs;
-          setActivePolaroidFilterParams(data.polaroidFilterParams, {
+          const rawLib = data.polaroidFilterLibrary || { params: data.polaroidFilterParams };
+          setPolaroidFilterLibrary(rawLib, {
             persist: true,
             updatedAtMs: data.polaroidFilterUpdatedAtMs,
           });
@@ -1508,22 +1511,29 @@ function isSystemConfigDoc(docId, data) {
 function extractPolaroidFilterFromSnap(docSnap) {
   if (!docSnap || !docSnap.exists()) return null;
   const data = docSnap.data();
-  if (!data || typeof data !== 'object' || !data.params) return null;
+  if (!data || typeof data !== 'object') return null;
+  if (!Array.isArray(data.presets) && !data.params) return null;
   const updatedAtMs =
     typeof data.updatedAtMs === 'number'
       ? data.updatedAtMs
       : data.updatedAt?.toMillis?.() || 0;
+  const library = sanitizePolaroidFilterLibrary({
+    presets: data.presets,
+    defaultPresetId: data.defaultPresetId,
+    params: data.params,
+    updatedAtMs,
+  });
   return {
-    params: sanitizePolaroidFilterParams(data.params),
+    library,
     updatedAtMs,
     updatedBy: data.updatedBy || '',
   };
 }
 
 export function subscribeToPolaroidFilterConfig(onUpdate, onError) {
-  const initialParams = getActivePolaroidFilterParams();
+  const initialLibrary = getPolaroidFilterLibrary();
   if (typeof onUpdate === 'function') {
-    onUpdate(initialParams, { source: 'local', updatedAtMs: 0 });
+    onUpdate(initialLibrary, { source: 'local', updatedAtMs: initialLibrary.updatedAtMs || 0 });
   }
 
   if (!isFirebaseConfigured || !db) {
@@ -1544,12 +1554,12 @@ export function subscribeToPolaroidFilterConfig(onUpdate, onError) {
     lastAppliedMs = parsed.updatedAtMs || Date.now();
     lastCloudPolaroidFilterMs = Math.max(lastCloudPolaroidFilterMs, lastAppliedMs);
 
-    const sanitized = setActivePolaroidFilterParams(parsed.params, {
+    const sanitizedLib = setPolaroidFilterLibrary(parsed.library, {
       persist: true,
       updatedAtMs: lastAppliedMs,
     });
     if (typeof onUpdate === 'function') {
-      onUpdate(sanitized, {
+      onUpdate(sanitizedLib, {
         source: 'cloud',
         updatedAtMs: lastAppliedMs,
         updatedBy: parsed.updatedBy || '',
@@ -1599,7 +1609,7 @@ export function subscribeToPolaroidFilterConfig(onUpdate, onError) {
 }
 
 export async function fetchPolaroidFilterConfigOnce() {
-  if (!isFirebaseConfigured || !db) return getActivePolaroidFilterParams();
+  if (!isFirebaseConfigured || !db) return getPolaroidFilterLibrary();
 
   let winner = null;
   for (const colName of POLAROID_FILTER_COLLECTIONS) {
@@ -1619,30 +1629,32 @@ export async function fetchPolaroidFilterConfigOnce() {
   }
 
   if (winner) {
-    return setActivePolaroidFilterParams(winner.params, {
+    return setPolaroidFilterLibrary(winner.library, {
       persist: true,
       updatedAtMs: winner.updatedAtMs,
     });
   }
-  return getActivePolaroidFilterParams();
+  return getPolaroidFilterLibrary();
 }
 
-export async function savePolaroidFilterConfig(params) {
+export async function savePolaroidFilterLibrary(nextLibrary) {
   const currentUser = auth?.currentUser;
   const email = (currentUser?.email || '').trim().toLowerCase();
   if (!currentUser || email !== ADMIN_EMAIL.trim().toLowerCase()) {
     throw new Error('관리자 계정(psrim2@gmail.com)만 필터 설정을 저장할 수 있습니다.');
   }
 
-  const sanitized = sanitizePolaroidFilterParams(params);
   const nowMs = Date.now();
-
-  // 로컬 캐시 및 현재 열린 화면의 폴라로이드 사진에 즉시(0ms) 반영
-  setActivePolaroidFilterParams(sanitized, { persist: true, updatedAtMs: nowMs });
+  const sanitizedLib = setPolaroidFilterLibrary(nextLibrary, {
+    persist: true,
+    updatedAtMs: nowMs,
+  });
+  const defaultPreset = getDefaultPolaroidPreset(sanitizedLib);
 
   if (!isFirebaseConfigured || !db) {
     return {
-      params: sanitized,
+      library: sanitizedLib,
+      params: defaultPreset.params,
       savedToCloud: false,
       queuedOffline: false,
       targetPath: 'local',
@@ -1651,7 +1663,9 @@ export async function savePolaroidFilterConfig(params) {
   }
 
   const payload = {
-    params: sanitized,
+    presets: sanitizedLib.presets,
+    defaultPresetId: sanitizedLib.defaultPresetId,
+    params: defaultPreset.params, // 구버전 캐시 클라이언트 호환용
     updatedAt: serverTimestamp(),
     updatedAtMs: nowMs,
     updatedBy: currentUser.email || ADMIN_EMAIL,
@@ -1668,7 +1682,8 @@ export async function savePolaroidFilterConfig(params) {
         'FIRESTORE_SAVE_POLAROID_FILTER_TIMEOUT'
       );
       return {
-        params: sanitized,
+        library: sanitizedLib,
+        params: defaultPreset.params,
         savedToCloud: true,
         queuedOffline: false,
         targetPath,
@@ -1681,7 +1696,8 @@ export async function savePolaroidFilterConfig(params) {
       // 오프라인/타임아웃이면 이미 Firestore 로컬 영구 캐시 큐에 적재됨 -> 즉시 완료 처리
       if (msg === 'FIRESTORE_SAVE_POLAROID_FILTER_TIMEOUT' || code === 'unavailable') {
         return {
-          params: sanitized,
+          library: sanitizedLib,
+          params: defaultPreset.params,
           savedToCloud: false,
           queuedOffline: true,
           targetPath,
@@ -1699,7 +1715,11 @@ export async function savePolaroidFilterConfig(params) {
         setDoc(
           doc(db, 'users', currentUser.uid, 'settings', 'profile'),
           {
-            polaroidFilterParams: sanitized,
+            polaroidFilterLibrary: {
+              presets: sanitizedLib.presets,
+              defaultPresetId: sanitizedLib.defaultPresetId,
+            },
+            polaroidFilterParams: defaultPreset.params,
             polaroidFilterUpdatedAtMs: nowMs,
             updatedAt: serverTimestamp(),
           },
@@ -1709,7 +1729,8 @@ export async function savePolaroidFilterConfig(params) {
         'FIRESTORE_SAVE_USER_FILTER_TIMEOUT'
       );
       return {
-        params: sanitized,
+        library: sanitizedLib,
+        params: defaultPreset.params,
         savedToCloud: true,
         queuedOffline: false,
         targetPath: `users/${currentUser.uid}/settings/profile`,
@@ -1725,6 +1746,19 @@ export async function savePolaroidFilterConfig(params) {
     throw new Error('Firestore 저장 권한이 거부되었습니다.');
   }
   throw lastError || new Error('클라우드 저장 중 오류가 발생했습니다.');
+}
+
+export async function savePolaroidFilterConfig(params) {
+  const currentLib = getPolaroidFilterLibrary();
+  const targetId = currentLib.defaultPresetId;
+  const sanitized = sanitizePolaroidFilterParams(params);
+  const nextPresets = currentLib.presets.map((preset) =>
+    preset.id === targetId ? { ...preset, params: sanitized, updatedAtMs: Date.now() } : preset
+  );
+  return savePolaroidFilterLibrary({
+    presets: nextPresets,
+    defaultPresetId: targetId,
+  });
 }
 
 

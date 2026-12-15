@@ -2,8 +2,9 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { getFontLetterSpacing } from '../constants';
 import {
-  getActivePolaroidFilterParams,
-  subscribeActivePolaroidFilter,
+  getPolaroidFilterLibrary,
+  subscribePolaroidFilterLibrary,
+  resolvePolaroidFilterParams,
   getCachedFilteredPolaroidUrl,
   renderPolaroidFilteredDataUrl,
 } from '../utils/polaroidFilterEngine';
@@ -99,6 +100,8 @@ export default function PolaroidPhoto({
   captionFontWeight,
   captionFontSize = 18,
   captionAlign = 'right',
+  filterPresetId,
+  filterParams,
   outerWidthPx = POLAROID_OUTER_CANONICAL_W,
   scaleRatio = 1,
   alt = '일기 폴라로이드 사진',
@@ -126,20 +129,27 @@ export default function PolaroidPhoto({
 
   const hasCaptionText = Boolean(caption && caption.trim().length > 0);
 
-  // 실시간 전역 폴라로이드 필터 수치 구독 (어드민 튜닝 화면에서 즉시 적용 시 실시간 반영)
-  const [activeFilterParams, setActiveFilterParams] = useState(() => getActivePolaroidFilterParams());
+  // 실시간 전역 폴라로이드 필터 프리셋 라이브러리 구독 (어드민 튜닝 화면에서 즉시 적용 시 실시간 반영)
+  const [filterLibrary, setFilterLibrary] = useState(() => getPolaroidFilterLibrary());
 
   useEffect(() => {
-    setActiveFilterParams(getActivePolaroidFilterParams());
-    return subscribeActivePolaroidFilter((nextParams) => {
-      setActiveFilterParams(nextParams);
+    setFilterLibrary(getPolaroidFilterLibrary());
+    return subscribePolaroidFilterLibrary((nextLibrary) => {
+      setFilterLibrary(nextLibrary);
     });
   }, []);
 
-  // Canvas 필터 렌더링 결과 URL (캐시 히트 시 0ms 동기 적용)
-  const [filteredSrc, setFilteredSrc] = useState(
-    () => getCachedFilteredPolaroidUrl(src, getActivePolaroidFilterParams()) || src
-  );
+  const resolvedFilterParams = resolvePolaroidFilterParams(filterPresetId, filterParams, filterLibrary);
+  const filterKeySig = resolvedFilterParams
+    ? `${resolvedFilterParams.brightness},${resolvedFilterParams.contrast},${resolvedFilterParams.saturation},${resolvedFilterParams.temperature},${resolvedFilterParams.tint},${resolvedFilterParams.fade},${resolvedFilterParams.vignette},${resolvedFilterParams.grain}`
+    : 'original';
+
+  // Canvas 필터 렌더링 결과 URL (원본이면 즉시 src 반환, 캐시 히트 시 0ms 동기 적용)
+  const [filteredSrc, setFilteredSrc] = useState(() => {
+    if (!src) return '';
+    if (!resolvedFilterParams) return src;
+    return getCachedFilteredPolaroidUrl(src, resolvedFilterParams) || src;
+  });
   const lastRenderedRawSrcRef = useRef(src);
 
   useEffect(() => {
@@ -148,7 +158,12 @@ export default function PolaroidPhoto({
       setFilteredSrc('');
       return;
     }
-    const cached = getCachedFilteredPolaroidUrl(src, activeFilterParams);
+    if (!resolvedFilterParams) {
+      lastRenderedRawSrcRef.current = src;
+      setFilteredSrc(src);
+      return;
+    }
+    const cached = getCachedFilteredPolaroidUrl(src, resolvedFilterParams);
     if (cached) {
       lastRenderedRawSrcRef.current = src;
       setFilteredSrc(cached);
@@ -160,7 +175,7 @@ export default function PolaroidPhoto({
       lastRenderedRawSrcRef.current = src;
       setFilteredSrc(src);
     }
-    renderPolaroidFilteredDataUrl(src, activeFilterParams, 720).then((resultUrl) => {
+    renderPolaroidFilteredDataUrl(src, resolvedFilterParams, 720).then((resultUrl) => {
       if (!cancelled && resultUrl) {
         setFilteredSrc(resultUrl);
       }
@@ -168,7 +183,7 @@ export default function PolaroidPhoto({
     return () => {
       cancelled = true;
     };
-  }, [src, activeFilterParams]);
+  }, [src, filterKeySig]);
 
   const [isEditingCaption, setIsEditingCaption] = useState(false);
   const inputRef = useRef(null);

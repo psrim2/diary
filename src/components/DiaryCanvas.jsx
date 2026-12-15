@@ -53,6 +53,12 @@ import PolaroidPhoto, {
   POLAROID_CENTERED_CANONICAL_X,
   normalizePhotoLayout,
 } from './PolaroidPhoto';
+import {
+  ORIGINAL_FILTER_PRESET_ID,
+  getPolaroidFilterLibrary,
+  getDefaultPolaroidPreset,
+  subscribePolaroidFilterLibrary,
+} from '../utils/polaroidFilterEngine';
 import { triggerHaptic } from '../utils/haptics';
 
 function isImageAsset(val) {
@@ -299,6 +305,8 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
                       captionFontWeight={sticker.captionFontWeight}
                       captionFontSize={sticker.captionFontSize || 18}
                       captionAlign={sticker.captionAlign || 'right'}
+                      filterPresetId={sticker.filterPresetId}
+                      filterParams={sticker.filterParams}
                       outerWidthPx={scaledPixelW}
                       scaleRatio={scaleRatio}
                       isViewMode={true}
@@ -442,6 +450,15 @@ export default function DiaryCanvas({
   const galleryInputRef = useRef(null);
   const photoBtnRef = useRef(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
+  // 저장된 폴라로이드 필터 프리셋 목록 실시간 구독
+  const [filterLibrary, setFilterLibrary] = useState(() => getPolaroidFilterLibrary());
+  useEffect(() => {
+    setFilterLibrary(getPolaroidFilterLibrary());
+    return subscribePolaroidFilterLibrary((nextLib) => {
+      setFilterLibrary(nextLib);
+    });
+  }, []);
 
   // 모달 상태
   const [isWeatherOpen, setIsWeatherOpen] = useState(false);
@@ -1845,6 +1862,7 @@ export default function DiaryCanvas({
       const defaultCaptionFontSize = Number(editorPrefs?.defaultFontSize) || 18;
 
       const prevPhoto = (stickers || []).find((s) => s && (s.isPhoto || s.type === 'photo'));
+      const defaultFilterPreset = getDefaultPolaroidPreset(filterLibrary);
 
       if (prevPhoto) {
         // 이미 1장이 첨부되어 있으면 기존 사진을 교체 (1장 제한 엄격 보장, 회전 없음)
@@ -1870,6 +1888,11 @@ export default function DiaryCanvas({
           captionFontWeight: prevPhoto.captionFontWeight || defaultCaptionFontWeight,
           captionFontSize: prevPhoto.captionFontSize || defaultCaptionFontSize,
           captionAlign: prevPhoto.captionAlign || 'right',
+          filterPresetId: prevPhoto.filterPresetId || defaultFilterPreset.id,
+          filterParams:
+            prevPhoto.filterPresetId === ORIGINAL_FILTER_PRESET_ID
+              ? null
+              : (prevPhoto.filterParams || defaultFilterPreset.params),
           layerOrder: getNextLayerOrder(),
         };
         setStickers((prev) => [
@@ -1916,6 +1939,8 @@ export default function DiaryCanvas({
           captionFontWeight: defaultCaptionFontWeight,
           captionFontSize: defaultCaptionFontSize,
           captionAlign: 'right',
+          filterPresetId: defaultFilterPreset.id,
+          filterParams: defaultFilterPreset.params,
           layerOrder: getNextLayerOrder(),
         };
         setStickers((prev) => [
@@ -3403,6 +3428,8 @@ export default function DiaryCanvas({
                         captionFontWeight={sticker.captionFontWeight || fallbackCaptionWeight}
                         captionFontSize={sticker.captionFontSize || fallbackCaptionSize}
                         captionAlign={sticker.captionAlign || 'right'}
+                        filterPresetId={sticker.filterPresetId}
+                        filterParams={sticker.filterParams}
                         outerWidthPx={scaledPixelW}
                         scaleRatio={scaleRatio}
                         alt={sticker.label || '일기 폴라로이드 사진'}
@@ -3825,9 +3852,61 @@ export default function DiaryCanvas({
                 const activeCapSize =
                   existingPhoto.captionFontSize || Number(editorPrefs?.defaultFontSize) || 18;
                 const activeCapAlign = existingPhoto.captionAlign || 'right';
+                const savedPresets = filterLibrary?.presets || [];
+                const activeFilterPresetId =
+                  existingPhoto.filterPresetId ||
+                  filterLibrary?.defaultPresetId ||
+                  savedPresets[0]?.id ||
+                  'default';
 
                 return (
                   <div className="flex flex-col gap-1.5 w-full">
+                    {/* 0줄: 저장된 필터 프리셋 선택 바 (키보드 미활성 시 노출) */}
+                    {keyboardOffset <= 0 && (
+                      <div className="editor-photo-filter-bar flex items-center gap-1.5 w-full overflow-x-auto no-scrollbar pb-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('light');
+                            updateSticker(existingPhoto.id, {
+                              filterPresetId: ORIGINAL_FILTER_PRESET_ID,
+                              filterParams: null,
+                            });
+                          }}
+                          className={`editor-photo-filter-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer border ${
+                            activeFilterPresetId === ORIGINAL_FILTER_PRESET_ID
+                              ? 'bg-black text-white border-black shadow-2xs'
+                              : 'bg-[#F8F8F8] text-neutral-700 border-neutral-200/90 [@media(hover:hover)]:hover:border-neutral-400'
+                          }`}
+                        >
+                          원본
+                        </button>
+                        {savedPresets.map((preset) => {
+                          const isCurrent = activeFilterPresetId === preset.id;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => {
+                                triggerHaptic('light');
+                                updateSticker(existingPhoto.id, {
+                                  filterPresetId: preset.id,
+                                  filterParams: preset.params,
+                                });
+                              }}
+                              className={`editor-photo-filter-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer border ${
+                                isCurrent
+                                  ? 'bg-black text-white border-black shadow-2xs'
+                                  : 'bg-[#F8F8F8] text-neutral-700 border-neutral-200/90 [@media(hover:hover)]:hover:border-neutral-400'
+                              }`}
+                            >
+                              {preset.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     {/* 1줄: 폴라로이드 텍스트 폰트 · 크기 · 정렬 컨트롤 */}
                     <div className="flex items-center justify-between w-full space-x-1.5 overflow-x-auto no-scrollbar">
                       {/* 폰트 선택 드롭다운 */}

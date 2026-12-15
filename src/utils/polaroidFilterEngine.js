@@ -30,6 +30,8 @@ export const POLAROID_APPLIED_FILTER_PARAMS = {
 };
 
 export const POLAROID_FILTER_STORAGE_KEY = 'analog_diary_polaroid_filter_v1';
+export const ORIGINAL_FILTER_PRESET_ID = 'original';
+export const DEFAULT_FILTER_PRESET_ID = 'default';
 
 const clampInt = (value, min, max, fallback) => {
   const num = Number(value);
@@ -65,52 +67,221 @@ export function areFilterParamsEqual(a, b) {
   );
 }
 
-function readStoredPolaroidFilterParams() {
-  if (typeof window === 'undefined') return { ...POLAROID_APPLIED_FILTER_PARAMS };
+export function createDefaultPolaroidFilterLibrary(fallbackParams = POLAROID_APPLIED_FILTER_PARAMS) {
+  return {
+    presets: [
+      {
+        id: DEFAULT_FILTER_PRESET_ID,
+        name: '기본 필름',
+        params: sanitizePolaroidFilterParams(fallbackParams, POLAROID_APPLIED_FILTER_PARAMS),
+        updatedAtMs: 0,
+      },
+    ],
+    defaultPresetId: DEFAULT_FILTER_PRESET_ID,
+    updatedAtMs: 0,
+  };
+}
+
+export function sanitizePolaroidFilterLibrary(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return createDefaultPolaroidFilterLibrary();
+  }
+
+  // 구버전 단일 params 포맷 자동 마이그레이션
+  if (!Array.isArray(raw.presets) || raw.presets.length === 0) {
+    const legacyParams = raw.params && typeof raw.params === 'object' ? raw.params : raw;
+    const hasAnyKey =
+      legacyParams &&
+      typeof legacyParams === 'object' &&
+      ('brightness' in legacyParams || 'contrast' in legacyParams || 'fade' in legacyParams);
+    const lib = createDefaultPolaroidFilterLibrary(
+      hasAnyKey ? legacyParams : POLAROID_APPLIED_FILTER_PARAMS
+    );
+    lib.updatedAtMs = typeof raw.updatedAtMs === 'number' ? raw.updatedAtMs : 0;
+    return lib;
+  }
+
+  const seenIds = new Set();
+  const sanitizedPresets = [];
+  raw.presets.forEach((item, idx) => {
+    if (!item || typeof item !== 'object') return;
+    let id = String(item.id || `preset_${idx + 1}`).trim();
+    if (!id || id === ORIGINAL_FILTER_PRESET_ID) {
+      id = `preset_${idx + 1}`;
+    }
+    if (seenIds.has(id)) return;
+    seenIds.add(id);
+
+    const cleanName = String(item.name || '').trim().slice(0, 24) || `필터 ${sanitizedPresets.length + 1}`;
+    sanitizedPresets.push({
+      id,
+      name: cleanName,
+      params: sanitizePolaroidFilterParams(item.params, DEFAULT_FILTER_PARAMS),
+      updatedAtMs: typeof item.updatedAtMs === 'number' ? item.updatedAtMs : 0,
+    });
+  });
+
+  if (sanitizedPresets.length === 0) {
+    return createDefaultPolaroidFilterLibrary();
+  }
+
+  const requestedDefault = String(raw.defaultPresetId || '').trim();
+  const defaultPresetId = sanitizedPresets.some((p) => p.id === requestedDefault)
+    ? requestedDefault
+    : sanitizedPresets[0].id;
+
+  return {
+    presets: sanitizedPresets,
+    defaultPresetId,
+    updatedAtMs: typeof raw.updatedAtMs === 'number' ? raw.updatedAtMs : 0,
+  };
+}
+
+export function areFilterLibrariesEqual(a, b) {
+  if (!a || !b) return false;
+  if (a.defaultPresetId !== b.defaultPresetId) return false;
+  if (!Array.isArray(a.presets) || !Array.isArray(b.presets)) return false;
+  if (a.presets.length !== b.presets.length) return false;
+  for (let i = 0; i < a.presets.length; i += 1) {
+    const pa = a.presets[i];
+    const pb = b.presets[i];
+    if (pa.id !== pb.id || pa.name !== pb.name || !areFilterParamsEqual(pa.params, pb.params)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function readStoredPolaroidFilterLibrary() {
+  if (typeof window === 'undefined') return createDefaultPolaroidFilterLibrary();
   try {
     const raw = window.localStorage.getItem(POLAROID_FILTER_STORAGE_KEY);
-    if (!raw) return { ...POLAROID_APPLIED_FILTER_PARAMS };
-    const parsed = JSON.parse(raw);
-    const payload = parsed && typeof parsed === 'object' && parsed.params ? parsed.params : parsed;
-    return sanitizePolaroidFilterParams(payload, POLAROID_APPLIED_FILTER_PARAMS);
+    if (!raw) return createDefaultPolaroidFilterLibrary();
+    return sanitizePolaroidFilterLibrary(JSON.parse(raw));
   } catch {
-    return { ...POLAROID_APPLIED_FILTER_PARAMS };
+    return createDefaultPolaroidFilterLibrary();
   }
 }
 
-let activePolaroidFilterParams = readStoredPolaroidFilterParams();
+let activePolaroidFilterLibrary = readStoredPolaroidFilterLibrary();
 const activeFilterListeners = new Set();
+const activeLibraryListeners = new Set();
 
-export function getActivePolaroidFilterParams() {
-  return activePolaroidFilterParams;
+export function getPolaroidFilterLibrary() {
+  return activePolaroidFilterLibrary;
 }
 
-export function setActivePolaroidFilterParams(nextParams, options = {}) {
-  const sanitized = sanitizePolaroidFilterParams(nextParams, POLAROID_APPLIED_FILTER_PARAMS);
-  const changed = !areFilterParamsEqual(activePolaroidFilterParams, sanitized);
-  activePolaroidFilterParams = sanitized;
+export function getDefaultPolaroidPreset(library = activePolaroidFilterLibrary) {
+  const safeLib = library && Array.isArray(library.presets) && library.presets.length > 0
+    ? library
+    : createDefaultPolaroidFilterLibrary();
+  return (
+    safeLib.presets.find((p) => p.id === safeLib.defaultPresetId) ||
+    safeLib.presets[0]
+  );
+}
+
+export function getActivePolaroidFilterParams() {
+  return getDefaultPolaroidPreset(activePolaroidFilterLibrary).params;
+}
+
+/**
+ * 개별 폴라로이드 사진의 filterPresetId(및 백업 filterParams)를 실제 Canvas 필터 파라미터로 해석
+ * - 'original'인 경우 null 반환 (Canvas 필터 없이 원본 그대로 0ms 표시)
+ * - 저장된 프리셋 ID가 존재하면 실시간 최신 프리셋 수치 반환 (어드민 튜닝 시 자동 반영)
+ * - 삭제된 프리셋이면 사진에 저장된 백업 filterParams 또는 현재 기본 프리셋 반환
+ */
+export function resolvePolaroidFilterParams(
+  filterPresetId,
+  fallbackFilterParams = null,
+  library = activePolaroidFilterLibrary
+) {
+  if (filterPresetId === ORIGINAL_FILTER_PRESET_ID) {
+    return null;
+  }
+  const safeLib = library && Array.isArray(library.presets) && library.presets.length > 0
+    ? library
+    : createDefaultPolaroidFilterLibrary();
+
+  if (filterPresetId) {
+    const matched = safeLib.presets.find((p) => p.id === filterPresetId);
+    if (matched) {
+      return matched.params;
+    }
+    if (fallbackFilterParams && typeof fallbackFilterParams === 'object') {
+      return sanitizePolaroidFilterParams(fallbackFilterParams, DEFAULT_FILTER_PARAMS);
+    }
+  }
+
+  return getDefaultPolaroidPreset(safeLib).params;
+}
+
+export function setPolaroidFilterLibrary(nextLibrary, options = {}) {
+  const sanitized = sanitizePolaroidFilterLibrary(nextLibrary);
+  const nextUpdatedAtMs = options.updatedAtMs ?? sanitized.updatedAtMs ?? Date.now();
+  const finalLibrary = {
+    ...sanitized,
+    updatedAtMs: nextUpdatedAtMs,
+  };
+
+  const prevDefaultParams = getDefaultPolaroidPreset(activePolaroidFilterLibrary).params;
+  const nextDefaultParams = getDefaultPolaroidPreset(finalLibrary).params;
+  const libraryChanged = !areFilterLibrariesEqual(activePolaroidFilterLibrary, finalLibrary);
+  const defaultParamsChanged = !areFilterParamsEqual(prevDefaultParams, nextDefaultParams);
+
+  activePolaroidFilterLibrary = finalLibrary;
 
   if (options.persist !== false && typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(
         POLAROID_FILTER_STORAGE_KEY,
         JSON.stringify({
-          params: sanitized,
-          updatedAtMs: options.updatedAtMs || Date.now(),
+          presets: finalLibrary.presets,
+          defaultPresetId: finalLibrary.defaultPresetId,
+          params: nextDefaultParams,
+          updatedAtMs: finalLibrary.updatedAtMs,
         })
       );
     } catch {}
   }
 
-  if (changed) {
-    activeFilterListeners.forEach((listener) => {
+  if (libraryChanged) {
+    activeLibraryListeners.forEach((listener) => {
       try {
-        listener(sanitized);
+        listener(finalLibrary);
       } catch {}
     });
   }
 
-  return sanitized;
+  if (defaultParamsChanged || libraryChanged) {
+    activeFilterListeners.forEach((listener) => {
+      try {
+        listener(nextDefaultParams);
+      } catch {}
+    });
+  }
+
+  return finalLibrary;
+}
+
+export function setActivePolaroidFilterParams(nextParams, options = {}) {
+  const sanitizedParams = sanitizePolaroidFilterParams(nextParams, POLAROID_APPLIED_FILTER_PARAMS);
+  const currentLib = getPolaroidFilterLibrary();
+  const targetId = currentLib.defaultPresetId || DEFAULT_FILTER_PRESET_ID;
+  const nextPresets = currentLib.presets.map((preset) =>
+    preset.id === targetId
+      ? { ...preset, params: sanitizedParams, updatedAtMs: options.updatedAtMs || Date.now() }
+      : preset
+  );
+  setPolaroidFilterLibrary(
+    {
+      presets: nextPresets,
+      defaultPresetId: targetId,
+      updatedAtMs: options.updatedAtMs || Date.now(),
+    },
+    options
+  );
+  return sanitizedParams;
 }
 
 let hasBoundStorageListener = false;
@@ -119,9 +290,18 @@ function ensureStorageListener() {
   hasBoundStorageListener = true;
   window.addEventListener('storage', (event) => {
     if (event.key !== POLAROID_FILTER_STORAGE_KEY) return;
-    const next = readStoredPolaroidFilterParams();
-    setActivePolaroidFilterParams(next, { persist: false });
+    const next = readStoredPolaroidFilterLibrary();
+    setPolaroidFilterLibrary(next, { persist: false, updatedAtMs: next.updatedAtMs });
   });
+}
+
+export function subscribePolaroidFilterLibrary(listener) {
+  if (typeof listener !== 'function') return () => {};
+  ensureStorageListener();
+  activeLibraryListeners.add(listener);
+  return () => {
+    activeLibraryListeners.delete(listener);
+  };
 }
 
 export function subscribeActivePolaroidFilter(listener) {
