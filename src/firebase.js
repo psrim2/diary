@@ -456,7 +456,19 @@ export function subscribeToUserSettings(uid, onUpdate) {
     profileRef,
     (docSnap) => {
       if (docSnap.exists()) {
-        onUpdate(docSnap.data());
+        const data = docSnap.data();
+        if (
+          data?.polaroidFilterParams &&
+          typeof data.polaroidFilterUpdatedAtMs === 'number' &&
+          data.polaroidFilterUpdatedAtMs > lastCloudPolaroidFilterMs
+        ) {
+          lastCloudPolaroidFilterMs = data.polaroidFilterUpdatedAtMs;
+          setActivePolaroidFilterParams(data.polaroidFilterParams, {
+            persist: true,
+            updatedAtMs: data.polaroidFilterUpdatedAtMs,
+          });
+        }
+        onUpdate(data);
       }
     },
     (error) => {
@@ -879,6 +891,8 @@ export function subscribeToDecorations(onUpdate, onError) {
     (snapshot) => {
       cloudDocsMap = new Map();
       snapshot.docs.forEach((docSnap) => {
+        const data = docSnap.data();
+        if (isSystemConfigDoc(docSnap.id, data)) return;
         if (cachedDeletedDecoIds.has(docSnap.id)) {
           // 혹시 원격에 남아있는 삭제 묘비 문서는 정리
           deleteDoc(doc(db, 'decorations', docSnap.id)).catch(() => {});
@@ -886,7 +900,7 @@ export function subscribeToDecorations(onUpdate, onError) {
         }
         cloudDocsMap.set(docSnap.id, {
           id: docSnap.id,
-          ...docSnap.data(),
+          ...data,
         });
       });
 
@@ -920,8 +934,10 @@ export function subscribeToDecorations(onUpdate, onError) {
       (snap) => {
         userDocsMap = new Map();
         snap.docs.forEach((d) => {
+          const data = d.data();
+          if (isSystemConfigDoc(d.id, data)) return;
           if (!cachedDeletedDecoIds.has(d.id)) {
-            userDocsMap.set(d.id, { id: d.id, ...d.data() });
+            userDocsMap.set(d.id, { id: d.id, ...data });
           }
         });
         emitMerged();
@@ -956,8 +972,10 @@ export async function fetchDecorationsOnce() {
     const deletedIds = new Set(deletedSnap.docs.map((d) => d.id));
     const items = [];
     snap.docs.forEach((d) => {
+      const data = d.data();
+      if (isSystemConfigDoc(d.id, data)) return;
       if (!deletedIds.has(d.id)) {
-        items.push({ id: d.id, ...d.data() });
+        items.push({ id: d.id, ...data });
       }
     });
     try {
@@ -1234,7 +1252,7 @@ export function subscribeToCategories(onUpdate, onError) {
     (snapshot) => {
       if (!snapshot.empty) {
         const list = snapshot.docs
-          .filter((docSnap) => !docSnap.id.startsWith('__'))
+          .filter((docSnap) => !isSystemConfigDoc(docSnap.id, docSnap.data()))
           .map((docSnap) => ({
             id: docSnap.id,
             ...docSnap.data(),
@@ -1279,7 +1297,7 @@ export async function seedDefaultCategoriesIfNeeded() {
   if (!isFirebaseConfigured || !db) return;
   try {
     const snap = await withTimeout(getDocs(collection(db, 'categories')), 3000, 'GET_CATEGORIES_TIMEOUT');
-    const visibleDocs = snap.docs.filter((d) => !d.id.startsWith('__'));
+    const visibleDocs = snap.docs.filter((d) => !isSystemConfigDoc(d.id, d.data()));
     if (visibleDocs.length === 0) {
       console.log('[Firestore] categories 컬렉션이 비어있어 기본 카테고리를 등록합니다.');
       for (const cat of DEFAULT_CATEGORIES) {
@@ -1473,11 +1491,19 @@ export async function deleteDiaryPhotoFromStorage(storagePath) {
 
 /**
  * 15. 전역 폴라로이드 필터 설정 실시간 구독 및 관리자 저장 (psrim2@gmail.com 전용)
- * - 이미 관리자 쓰기 / 전체 읽기가 허용된 categories 컬렉션의 숨김 시스템 문서(__polaroid_filter_config__) 사용
- *   (카테고리 목록 조회 시 '__' 접두사 문서는 자동 제외됨)
+ * - 주의: Firestore 문서 ID는 '^__.*__$' 패턴이 예약어(금지)이므로 일반 영문 ID('sys_polaroid_filter_config') 사용!
+ * - 주 경로: categories/sys_polaroid_filter_config (카테고리 목록 조회 시 isSystemConfigDoc으로 자동 제외)
+ * - 폴백 경로: decorations/sys_polaroid_filter_config (보안 규칙이 decorations만 허용하는 경우 자동 전환, 스티커 목록에서 자동 제외)
  */
-const POLAROID_FILTER_COL = 'categories';
-const POLAROID_FILTER_DOC_ID = '__polaroid_filter_config__';
+const POLAROID_FILTER_DOC_ID = 'sys_polaroid_filter_config';
+const POLAROID_FILTER_COLLECTIONS = ['categories', 'decorations'];
+let lastCloudPolaroidFilterMs = 0;
+
+function isSystemConfigDoc(docId, data) {
+  if (!docId) return false;
+  if (docId === POLAROID_FILTER_DOC_ID || docId.startsWith('__')) return true;
+  return Boolean(data && data.isSystemConfig === true);
+}
 
 function extractPolaroidFilterFromSnap(docSnap) {
   if (!docSnap || !docSnap.exists()) return null;
@@ -1505,53 +1531,98 @@ export function subscribeToPolaroidFilterConfig(onUpdate, onError) {
   }
 
   let lastAppliedMs = 0;
-  const ref = doc(db, POLAROID_FILTER_COL, POLAROID_FILTER_DOC_ID);
+  let activeUnsub = () => {};
+  let fallbackUnsub = () => {};
+  let isDisposed = false;
 
-  return onSnapshot(
-    ref,
-    (docSnap) => {
-      const parsed = extractPolaroidFilterFromSnap(docSnap);
-      if (!parsed) return;
-      if (parsed.updatedAtMs > 0 && parsed.updatedAtMs < lastAppliedMs) return;
-      lastAppliedMs = parsed.updatedAtMs || Date.now();
+  const handleSnap = (docSnap) => {
+    if (isDisposed) return;
+    const parsed = extractPolaroidFilterFromSnap(docSnap);
+    if (!parsed) return;
+    if (parsed.updatedAtMs > 0 && parsed.updatedAtMs < lastAppliedMs) return;
+    if (parsed.updatedAtMs > 0 && parsed.updatedAtMs < lastCloudPolaroidFilterMs) return;
+    lastAppliedMs = parsed.updatedAtMs || Date.now();
+    lastCloudPolaroidFilterMs = Math.max(lastCloudPolaroidFilterMs, lastAppliedMs);
 
-      const sanitized = setActivePolaroidFilterParams(parsed.params, {
-        persist: true,
+    const sanitized = setActivePolaroidFilterParams(parsed.params, {
+      persist: true,
+      updatedAtMs: lastAppliedMs,
+    });
+    if (typeof onUpdate === 'function') {
+      onUpdate(sanitized, {
+        source: 'cloud',
         updatedAtMs: lastAppliedMs,
+        updatedBy: parsed.updatedBy || '',
       });
-      if (typeof onUpdate === 'function') {
-        onUpdate(sanitized, {
-          source: 'cloud',
-          updatedAtMs: lastAppliedMs,
-          updatedBy: parsed.updatedBy || '',
-        });
+    }
+  };
+
+  const attachFallback = () => {
+    if (isDisposed) return;
+    fallbackUnsub();
+    fallbackUnsub = onSnapshot(
+      doc(db, 'decorations', POLAROID_FILTER_DOC_ID),
+      handleSnap,
+      (err) => {
+        console.warn('[Firestore] 폴라로이드 필터 폴백 구독 경고:', err?.message || err);
+        if (typeof onError === 'function') onError(err);
+      }
+    );
+  };
+
+  let hasAttachedFallback = false;
+  activeUnsub = onSnapshot(
+    doc(db, 'categories', POLAROID_FILTER_DOC_ID),
+    (docSnap) => {
+      if (docSnap.exists()) {
+        handleSnap(docSnap);
+      } else if (!hasAttachedFallback) {
+        // categories에 문서가 아직 없다면 decorations 폴백 문서도 1회 확인/구독
+        hasAttachedFallback = true;
+        attachFallback();
       }
     },
     (err) => {
-      console.warn('[Firestore] 폴라로이드 필터 구독 경고:', err?.message || err);
-      if (typeof onError === 'function') onError(err);
+      console.warn('[Firestore] 폴라로이드 필터 주 구독 전환(decorations):', err?.message || err);
+      if (!hasAttachedFallback) {
+        hasAttachedFallback = true;
+        attachFallback();
+      }
     }
   );
+
+  return () => {
+    isDisposed = true;
+    try { activeUnsub(); } catch {}
+    try { fallbackUnsub(); } catch {}
+  };
 }
 
 export async function fetchPolaroidFilterConfigOnce() {
   if (!isFirebaseConfigured || !db) return getActivePolaroidFilterParams();
 
-  try {
-    const snap = await withTimeout(
-      getDoc(doc(db, POLAROID_FILTER_COL, POLAROID_FILTER_DOC_ID)),
-      3000,
-      'FIRESTORE_GET_POLAROID_FILTER_TIMEOUT'
-    );
-    const parsed = extractPolaroidFilterFromSnap(snap);
-    if (parsed) {
-      return setActivePolaroidFilterParams(parsed.params, {
-        persist: true,
-        updatedAtMs: parsed.updatedAtMs,
-      });
+  let winner = null;
+  for (const colName of POLAROID_FILTER_COLLECTIONS) {
+    try {
+      const snap = await withTimeout(
+        getDoc(doc(db, colName, POLAROID_FILTER_DOC_ID)),
+        3000,
+        'FIRESTORE_GET_POLAROID_FILTER_TIMEOUT'
+      );
+      const parsed = extractPolaroidFilterFromSnap(snap);
+      if (parsed && (!winner || parsed.updatedAtMs >= winner.updatedAtMs)) {
+        winner = parsed;
+      }
+    } catch {
+      // 권한 미허용 경로는 조용히 다음 경로 확인
     }
-  } catch (err) {
-    console.warn('[Firestore] 폴라로이드 필터 단건 조회 경고:', err?.message || err);
+  }
+
+  if (winner) {
+    return setActivePolaroidFilterParams(winner.params, {
+      persist: true,
+      updatedAtMs: winner.updatedAtMs,
+    });
   }
   return getActivePolaroidFilterParams();
 }
@@ -1587,38 +1658,73 @@ export async function savePolaroidFilterConfig(params) {
     isSystemConfig: true,
   };
 
-  const targetPath = `${POLAROID_FILTER_COL}/${POLAROID_FILTER_DOC_ID}`;
-  try {
-    await withTimeout(
-      setDoc(doc(db, POLAROID_FILTER_COL, POLAROID_FILTER_DOC_ID), payload, { merge: true }),
-      5000,
-      'FIRESTORE_SAVE_POLAROID_FILTER_TIMEOUT'
-    );
-    return {
-      params: sanitized,
-      savedToCloud: true,
-      queuedOffline: false,
-      targetPath,
-      updatedAtMs: nowMs,
-    };
-  } catch (err) {
-    const code = err?.code || '';
-    const msg = err?.message || '';
-    if (code === 'permission-denied') {
-      throw new Error('Firestore 저장 권한이 거부되었습니다.');
-    }
-    // 오프라인/네트워크 지연 시 Firestore 로컬 캐시 큐에 이미 적재되어 온라인 복구 시 자동 동기화됨
-    if (msg === 'FIRESTORE_SAVE_POLAROID_FILTER_TIMEOUT' || code === 'unavailable') {
+  let lastError = null;
+  for (const colName of POLAROID_FILTER_COLLECTIONS) {
+    const targetPath = `${colName}/${POLAROID_FILTER_DOC_ID}`;
+    try {
+      await withTimeout(
+        setDoc(doc(db, colName, POLAROID_FILTER_DOC_ID), payload, { merge: true }),
+        5000,
+        'FIRESTORE_SAVE_POLAROID_FILTER_TIMEOUT'
+      );
       return {
         params: sanitized,
-        savedToCloud: false,
-        queuedOffline: true,
+        savedToCloud: true,
+        queuedOffline: false,
         targetPath,
         updatedAtMs: nowMs,
       };
+    } catch (err) {
+      lastError = err;
+      const code = err?.code || '';
+      const msg = err?.message || '';
+      // 오프라인/타임아웃이면 이미 Firestore 로컬 영구 캐시 큐에 적재됨 -> 즉시 완료 처리
+      if (msg === 'FIRESTORE_SAVE_POLAROID_FILTER_TIMEOUT' || code === 'unavailable') {
+        return {
+          params: sanitized,
+          savedToCloud: false,
+          queuedOffline: true,
+          targetPath,
+          updatedAtMs: nowMs,
+        };
+      }
+      console.warn(`[Firestore] 폴라로이드 필터 저장 폴백 시도 (${targetPath}):`, msg || code);
     }
-    throw err;
   }
+
+  // 마지막 안전 폴백: 관리자 본인 프로필 설정 문서에도 저장 시도
+  if (currentUser.uid) {
+    try {
+      await withTimeout(
+        setDoc(
+          doc(db, 'users', currentUser.uid, 'settings', 'profile'),
+          {
+            polaroidFilterParams: sanitized,
+            polaroidFilterUpdatedAtMs: nowMs,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ),
+        4000,
+        'FIRESTORE_SAVE_USER_FILTER_TIMEOUT'
+      );
+      return {
+        params: sanitized,
+        savedToCloud: true,
+        queuedOffline: false,
+        targetPath: `users/${currentUser.uid}/settings/profile`,
+        updatedAtMs: nowMs,
+      };
+    } catch (userErr) {
+      lastError = userErr;
+    }
+  }
+
+  const errCode = lastError?.code || '';
+  if (errCode === 'permission-denied') {
+    throw new Error('Firestore 저장 권한이 거부되었습니다.');
+  }
+  throw lastError || new Error('클라우드 저장 중 오류가 발생했습니다.');
 }
 
 

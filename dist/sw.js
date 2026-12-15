@@ -5,8 +5,8 @@
  * - Firebase 인증/Firestore API 요청은 절대 가로채지 않고 네트워크 직통 보장
  */
 
-const SHELL_CACHE = 'analog-diary-shell-v2';
-const ASSET_CACHE = 'analog-diary-assets-v2';
+const SHELL_CACHE = 'analog-diary-shell-v3';
+const ASSET_CACHE = 'analog-diary-assets-v3';
 const FONT_CACHE = 'analog-diary-fonts-v2';
 const ALLOWED_CACHES = new Set([SHELL_CACHE, ASSET_CACHE, FONT_CACHE]);
 
