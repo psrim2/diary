@@ -830,7 +830,12 @@ export default function AdminPage({ onBack }) {
               <ArrowLeft size={20} />
             </button>
             <div>
-              <h1 className="text-xl font-bold">꾸미기 에셋 관리자 대시보드</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl font-bold">꾸미기 에셋 관리자 대시보드</h1>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-black text-white tracking-wider shrink-0">
+                  ADMIN
+                </span>
+              </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-neutral-600 mt-0.5">
                 <span>
                   접속 계정: <strong>{user.email}</strong>

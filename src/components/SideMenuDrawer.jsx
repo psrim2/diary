@@ -472,7 +472,7 @@ export default function SideMenuDrawer({
                       <div>
                         <div className="text-xs font-bold flex items-center space-x-1">
                           <span>스티커 관리자 페이지</span>
-                          <ChevronRight size={12} className="text-neutral-600" />
+                          <span className="text-[9px] font-extrabold px-1 py-0.2 rounded bg-black text-white">ADMIN</span>
                         </div>
                         <div className="text-[10px] text-neutral-500">에셋 등록 및 삭제 관리</div>
                       </div>
