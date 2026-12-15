@@ -141,7 +141,7 @@ export default function PolaroidPhoto({
 
   const resolvedFilterParams = resolvePolaroidFilterParams(filterPresetId, filterParams, filterLibrary);
   const filterKeySig = resolvedFilterParams
-    ? `${resolvedFilterParams.brightness},${resolvedFilterParams.contrast},${resolvedFilterParams.saturation},${resolvedFilterParams.temperature},${resolvedFilterParams.tint},${resolvedFilterParams.fade},${resolvedFilterParams.vignette},${resolvedFilterParams.grain}`
+    ? `${resolvedFilterParams.skinGlow || 0},${resolvedFilterParams.brightness},${resolvedFilterParams.contrast},${resolvedFilterParams.saturation},${resolvedFilterParams.temperature},${resolvedFilterParams.tint},${resolvedFilterParams.fade},${resolvedFilterParams.vignette},${resolvedFilterParams.grain}`
     : 'original';
 
   // Canvas 필터 렌더링 결과 URL (원본이면 즉시 src 반환, 캐시 히트 시 0ms 동기 적용)

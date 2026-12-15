@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_FILTER_PARAMS,
+  DEFAULT_SKIN_GLOW_VALUE,
   FILTER_SLIDER_SPECS,
   getPolaroidFilterLibrary,
   areFilterLibrariesEqual,
@@ -324,7 +325,7 @@ export default function FilterTunerPage({ onBack }) {
       const newPreset = {
         id: newId,
         name: cleanName,
-        params: { ...DEFAULT_FILTER_PARAMS },
+        params: { ...DEFAULT_FILTER_PARAMS, skinGlow: DEFAULT_SKIN_GLOW_VALUE },
         updatedAtMs: Date.now(),
       };
       setDraftPresets((prev) => [...prev, newPreset]);

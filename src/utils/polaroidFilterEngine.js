@@ -6,7 +6,10 @@
  *   슬라이더 드래그 시 GC 부하 없이 60fps 실시간 반응을 보장합니다.
  */
 
+export const DEFAULT_SKIN_GLOW_VALUE = 35;
+
 export const DEFAULT_FILTER_PARAMS = {
+  skinGlow: 0,
   brightness: 0,
   contrast: 0,
   saturation: 0,
@@ -19,6 +22,7 @@ export const DEFAULT_FILTER_PARAMS = {
 
 // 개발자 튜닝 화면(#filter-tuner)에서 최종 확정된 폴라로이드 전용 색감 필터 기본 수치
 export const POLAROID_APPLIED_FILTER_PARAMS = {
+  skinGlow: DEFAULT_SKIN_GLOW_VALUE,
   brightness: 17,
   contrast: 70,
   saturation: 24,
@@ -41,7 +45,10 @@ const clampInt = (value, min, max, fallback) => {
 
 export function sanitizePolaroidFilterParams(raw, fallback = POLAROID_APPLIED_FILTER_PARAMS) {
   const src = raw && typeof raw === 'object' ? raw : {};
+  const fallbackSkin =
+    typeof fallback?.skinGlow === 'number' ? fallback.skinGlow : DEFAULT_SKIN_GLOW_VALUE;
   return {
+    skinGlow: clampInt(src.skinGlow, 0, 100, fallbackSkin),
     brightness: clampInt(src.brightness, -100, 100, fallback.brightness),
     contrast: clampInt(src.contrast, -100, 100, fallback.contrast),
     saturation: clampInt(src.saturation, -100, 100, fallback.saturation),
@@ -56,6 +63,7 @@ export function sanitizePolaroidFilterParams(raw, fallback = POLAROID_APPLIED_FI
 export function areFilterParamsEqual(a, b) {
   if (!a || !b) return false;
   return (
+    (a.skinGlow || 0) === (b.skinGlow || 0) &&
     a.brightness === b.brightness &&
     a.contrast === b.contrast &&
     a.saturation === b.saturation &&
@@ -113,10 +121,14 @@ export function sanitizePolaroidFilterLibrary(raw) {
     seenIds.add(id);
 
     const cleanName = String(item.name || '').trim().slice(0, 24) || `필터 ${sanitizedPresets.length + 1}`;
+    const presetFallback = {
+      ...DEFAULT_FILTER_PARAMS,
+      skinGlow: DEFAULT_SKIN_GLOW_VALUE,
+    };
     sanitizedPresets.push({
       id,
       name: cleanName,
-      params: sanitizePolaroidFilterParams(item.params, DEFAULT_FILTER_PARAMS),
+      params: sanitizePolaroidFilterParams(item.params, presetFallback),
       updatedAtMs: typeof item.updatedAtMs === 'number' ? item.updatedAtMs : 0,
     });
   });
@@ -314,6 +326,18 @@ export function subscribeActivePolaroidFilter(listener) {
 }
 
 export const FILTER_SLIDER_SPECS = [
+  {
+    key: 'skinGlow',
+    label: '피부 보정',
+    enLabel: 'Skin Glow · 뽀얗게',
+    min: 0,
+    max: 100,
+    step: 1,
+    defaultValue: 0,
+    minHint: '원본',
+    maxHint: '뽀얗게',
+    trackGradient: 'linear-gradient(90deg, #e5e5e5 0%, #fde8e8 55%, #f9c6d4 100%)',
+  },
   {
     key: 'brightness',
     label: '밝기',
@@ -623,11 +647,212 @@ export function createSamplePreviewBuffer(width = 760, height = 570) {
   };
 }
 
+// ==============================================================================
+// 인물 피부 뽀샤시 보정 엔진 (YCbCr 소프트 피부톤 마스크 + 경계 보존 피부결 블러)
+// - 눈·입술·머리카락 등 윤곽선은 또렷하게 유지하면서 피부결만 매끈하고 뽀얗게 보정
+// - 이미지당 1회 지연 계산 후 캐싱해 슬라이더 드래그 시 60fps 실시간 성능 보장
+// ==============================================================================
+const SKIN_RANGE_LUT = (() => {
+  const lut = new Float32Array(256);
+  const twoSigmaSq = 2 * 20 * 20;
+  for (let d = 0; d < 256; d += 1) {
+    lut[d] = Math.exp(-(d * d) / twoSigmaSq);
+  }
+  return lut;
+})();
+
+function smoothTrap(val, edge0, core0, core1, edge1) {
+  if (val <= edge0 || val >= edge1) return 0;
+  if (val >= core0 && val <= core1) return 1;
+  if (val < core0) {
+    const t = (val - edge0) / (core0 - edge0);
+    return t * t * (3 - 2 * t);
+  }
+  const t = (edge1 - val) / (edge1 - core1);
+  return t * t * (3 - 2 * t);
+}
+
+function ensureSkinBeautyCache(buffer) {
+  if (buffer._skinCache) return buffer._skinCache;
+
+  const { width, height, sourceData } = buffer;
+  const pixelCount = width * height;
+  const rawMask = new Uint8Array(pixelCount);
+  const luma = new Uint8Array(pixelCount);
+
+  let skinPixelHits = 0;
+
+  // 1) YCbCr + RGB 소프트 피부톤 확률 마스크 & 휘도 계산
+  for (let i = 0, p = 0; p < pixelCount; i += 4, p += 1) {
+    const r = sourceData[i];
+    const g = sourceData[i + 1];
+    const b = sourceData[i + 2];
+    const y = 0.299 * r + 0.587 * g + 0.114 * b;
+    luma[p] = y < 0 ? 0 : y > 255 ? 255 : y | 0;
+
+    // 빠른 비-피부 픽셀 조기 제외 (하늘·녹음·어두운 그림자)
+    if (r < 45 || r < g - 8 || r < b + 4) continue;
+
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+    if (cb <= 77 || cb >= 132) continue;
+
+    const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    if (cr <= 131 || cr >= 178) continue;
+
+    const wY = smoothTrap(y, 40, 72, 232, 250);
+    if (wY <= 0) continue;
+
+    const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    const wChroma = smoothTrap(maxC - minC, 10, 22, 115, 145);
+    if (wChroma <= 0) continue;
+
+    const wCb = smoothTrap(cb, 77, 90, 122, 132);
+    const wCr = smoothTrap(cr, 131, 138, 168, 178);
+    const w = wCb * wCr * wY * wChroma;
+    if (w > 0.01) {
+      rawMask[p] = Math.round(w * 255);
+      skinPixelHits += 1;
+    }
+  }
+
+  // 피부 픽셀이 거의 없는 순수 풍경/야경 사진은 블러 스킵
+  if (skinPixelHits < 12) {
+    const emptyCache = {
+      skinMask: rawMask,
+      skinSmooth: sourceData,
+      hasSkin: false,
+    };
+    buffer._skinCache = emptyCache;
+    return emptyCache;
+  }
+
+  // 2) 마스크 경계 소프트 페더링 (분리형 1D 박스 블러 r=3 -> 경계선 이질감 제거)
+  const maskTemp = new Uint8Array(pixelCount);
+  const skinMask = new Uint8Array(pixelCount);
+  const mr = 3;
+
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      let sum = 0;
+      let cnt = 0;
+      const x0 = x - mr < 0 ? 0 : x - mr;
+      const x1 = x + mr >= width ? width - 1 : x + mr;
+      for (let kx = x0; kx <= x1; kx += 1) {
+        sum += rawMask[row + kx];
+        cnt += 1;
+      }
+      maskTemp[row + x] = (sum / cnt) | 0;
+    }
+  }
+
+  for (let y = 0; y < height; y += 1) {
+    const y0 = y - mr < 0 ? 0 : y - mr;
+    const y1 = y + mr >= height ? height - 1 : y + mr;
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      let sum = 0;
+      let cnt = 0;
+      for (let ky = y0; ky <= y1; ky += 1) {
+        sum += maskTemp[ky * width + x];
+        cnt += 1;
+      }
+      skinMask[row + x] = (sum / cnt) | 0;
+    }
+  }
+
+  // 3) 경계 보존 피부결 스무딩 (Separable Edge-Preserving Surface Blur, 피부 영역만 선택 연산)
+  const blurRadius = Math.max(3, Math.min(6, Math.round(Math.min(width, height) / 145)));
+  const tempRgb = new Uint8ClampedArray(sourceData.length);
+  const skinSmooth = new Uint8ClampedArray(sourceData.length);
+
+  // 가로 패스
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const p = row + x;
+      const idx = p << 2;
+      if (skinMask[p] <= 4) {
+        tempRgb[idx] = sourceData[idx];
+        tempRgb[idx + 1] = sourceData[idx + 1];
+        tempRgb[idx + 2] = sourceData[idx + 2];
+        continue;
+      }
+      const centerL = luma[p];
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let sw = 0;
+      const x0 = x - blurRadius < 0 ? 0 : x - blurRadius;
+      const x1 = x + blurRadius >= width ? width - 1 : x + blurRadius;
+      for (let kx = x0; kx <= x1; kx += 1) {
+        const np = row + kx;
+        const diff = centerL > luma[np] ? centerL - luma[np] : luma[np] - centerL;
+        const w = SKIN_RANGE_LUT[diff];
+        const nIdx = np << 2;
+        sr += sourceData[nIdx] * w;
+        sg += sourceData[nIdx + 1] * w;
+        sb += sourceData[nIdx + 2] * w;
+        sw += w;
+      }
+      const invW = 1 / (sw || 1);
+      tempRgb[idx] = sr * invW;
+      tempRgb[idx + 1] = sg * invW;
+      tempRgb[idx + 2] = sb * invW;
+    }
+  }
+
+  // 세로 패스
+  for (let y = 0; y < height; y += 1) {
+    const y0 = y - blurRadius < 0 ? 0 : y - blurRadius;
+    const y1 = y + blurRadius >= height ? height - 1 : y + blurRadius;
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const p = row + x;
+      const idx = p << 2;
+      if (skinMask[p] <= 4) {
+        skinSmooth[idx] = sourceData[idx];
+        skinSmooth[idx + 1] = sourceData[idx + 1];
+        skinSmooth[idx + 2] = sourceData[idx + 2];
+        continue;
+      }
+      const centerL = luma[p];
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let sw = 0;
+      for (let ky = y0; ky <= y1; ky += 1) {
+        const np = ky * width + x;
+        const diff = centerL > luma[np] ? centerL - luma[np] : luma[np] - centerL;
+        const w = SKIN_RANGE_LUT[diff];
+        const nIdx = np << 2;
+        sr += tempRgb[nIdx] * w;
+        sg += tempRgb[nIdx + 1] * w;
+        sb += tempRgb[nIdx + 2] * w;
+        sw += w;
+      }
+      const invW = 1 / (sw || 1);
+      skinSmooth[idx] = sr * invW;
+      skinSmooth[idx + 1] = sg * invW;
+      skinSmooth[idx + 2] = sb * invW;
+    }
+  }
+
+  const cache = {
+    skinMask,
+    skinSmooth,
+    hasSkin: true,
+  };
+  buffer._skinCache = cache;
+  return cache;
+}
+
 /**
  * HTML5 Canvas에 실시간 색감 필터를 적용하여 렌더링
  * @param {HTMLCanvasElement} canvas
  * @param {object} buffer preparePreviewBufferFromFile 반환 객체
- * @param {object} params 8가지 조절 파라미터
+ * @param {object} params 9가지 조절 파라미터 (피부 보정 + 8종 필름 색감)
  * @param {boolean} showOriginal true면 필터 미적용 원본 표시
  */
 export function renderFilteredToCanvas(canvas, buffer, params = DEFAULT_FILTER_PARAMS, showOriginal = false) {
@@ -649,6 +874,7 @@ export function renderFilteredToCanvas(canvas, buffer, params = DEFAULT_FILTER_P
   const outImageData = buffer._outputImageData;
   const dst = outImageData.data;
 
+  const skinGlow = Math.max(0, Math.min(100, Number(params.skinGlow) || 0));
   const brightness = Number(params.brightness) || 0;
   const contrast = Number(params.contrast) || 0;
   const saturation = Number(params.saturation) || 0;
@@ -660,7 +886,8 @@ export function renderFilteredToCanvas(canvas, buffer, params = DEFAULT_FILTER_P
 
   const isIdentity =
     showOriginal ||
-    (brightness === 0 &&
+    (skinGlow === 0 &&
+      brightness === 0 &&
       contrast === 0 &&
       saturation === 0 &&
       temperature === 0 &&
@@ -673,6 +900,22 @@ export function renderFilteredToCanvas(canvas, buffer, params = DEFAULT_FILTER_P
     dst.set(sourceData);
     ctx.putImageData(outImageData, 0, 0);
     return;
+  }
+
+  // 인물 피부 뽀샤시 보정 캐시 준비 (skinGlow > 0 일 때만 이미지당 1회 지연 생성)
+  let skinMask = null;
+  let skinSmooth = null;
+  let hasSkinGlow = false;
+  const skinStrength = skinGlow / 100;
+  const inv255 = 1 / 255;
+
+  if (skinGlow > 0) {
+    const skinCache = ensureSkinBeautyCache(buffer);
+    if (skinCache.hasSkin) {
+      skinMask = skinCache.skinMask;
+      skinSmooth = skinCache.skinSmooth;
+      hasSkinGlow = true;
+    }
   }
 
   // 루프 밖에서 계수 사전 계산 (60fps 고속 처리)
@@ -711,9 +954,36 @@ export function renderFilteredToCanvas(canvas, buffer, params = DEFAULT_FILTER_P
   const len = sourceData.length;
 
   for (let i = 0, pIdx = 0; i < len; i += 4, pIdx += 1) {
-    let r = sourceData[i] + totalAddR;
-    let g = sourceData[i + 1] + totalAddG;
-    let b = sourceData[i + 2] + totalAddB;
+    let r = sourceData[i];
+    let g = sourceData[i + 1];
+    let b = sourceData[i + 2];
+
+    // 0) 인물 피부 뽀얗게 보정 (원본 피부톤 기준으로 먼저 적용 후 필름 색감 파이프라인 진행)
+    if (hasSkinGlow) {
+      const maskVal = skinMask[pIdx];
+      if (maskVal > 2) {
+        const m = maskVal * inv255 * skinStrength;
+        // 경계 보존 피부결 매끈하게 (눈·입술·머리카락 윤곽은 보존)
+        const smoothMix = m * 0.72;
+        const invMix = 1 - smoothMix;
+        r = r * invMix + skinSmooth[i] * smoothMix;
+        g = g * invMix + skinSmooth[i + 1] * smoothMix;
+        b = b * invMix + skinSmooth[i + 2] * smoothMix;
+
+        // 중간톤 중심 뽀얀 밝기 톤업 + 칙칙한 노란기 미세 정돈
+        const skinLum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const midBell = 1 - Math.abs(skinLum * inv255 - 0.58) * 1.15;
+        const toneCurve = midBell > 0.15 ? midBell : 0.15;
+        const lift = m * 0.23 * toneCurve;
+        r += (255 - r) * lift + m * 4.5 * toneCurve;
+        g += (255 - g) * lift + m * 2.8 * toneCurve;
+        b += (255 - b) * lift + m * 4.2 * toneCurve;
+      }
+    }
+
+    r += totalAddR;
+    g += totalAddG;
+    b += totalAddB;
 
     if (hasContrast) {
       r = (r - 128) * contrastFactor + 128;
@@ -789,7 +1059,7 @@ const filteredPolaroidCache = new Map();
 const MAX_FILTERED_CACHE_ITEMS = 40;
 
 function makeFilteredCacheKey(src, params, size) {
-  return `${size}|${params.brightness},${params.contrast},${params.saturation},${params.temperature},${params.tint},${params.fade},${params.vignette},${params.grain}|${src}`;
+  return `${size}|${params.skinGlow || 0},${params.brightness},${params.contrast},${params.saturation},${params.temperature},${params.tint},${params.fade},${params.vignette},${params.grain}|${src}`;
 }
 
 export function getCachedFilteredPolaroidUrl(src, params = getActivePolaroidFilterParams(), size = 720) {
