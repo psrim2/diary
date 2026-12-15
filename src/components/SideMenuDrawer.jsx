@@ -14,6 +14,7 @@ import {
   Edit3,
   Type,
   FileText,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 import { ADMIN_EMAIL, FONTS, FONT_SIZES, PAPER_STYLES, DEFAULT_EDITOR_PREFS, getFontLetterSpacing } from '../constants';
@@ -45,6 +46,7 @@ export default function SideMenuDrawer({
   onLogin,
   onLogout,
   onOpenAdmin,
+  onOpenFilterTuner,
   editorPrefs = DEFAULT_EDITOR_PREFS,
   onUpdateEditorPrefs,
 }) {
@@ -449,33 +451,63 @@ export default function SideMenuDrawer({
 
               {/* 관리자 전용 메뉴 (오직 psrim2@gmail.com 계정에게만 노출 & SPA 모드로 404 없이 즉시 이동) */}
               {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic('light');
-                    onClose();
-                    if (onOpenAdmin) {
-                      onOpenAdmin();
-                    } else {
-                      window.location.hash = 'admin';
-                    }
-                  }}
-                  className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 text-neutral-900 transition active:scale-98 group cursor-pointer mt-2 border-t border-neutral-200/60 pt-3 text-left"
-                >
-                  <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-lg bg-neutral-200/80 text-neutral-800 flex items-center justify-center transition shrink-0">
-                      <Shield size={16} />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold flex items-center space-x-1">
-                        <span>스티커 관리자 페이지</span>
-                        <ChevronRight size={12} className="text-neutral-600" />
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onClose();
+                      if (onOpenAdmin) {
+                        onOpenAdmin();
+                      } else {
+                        window.location.hash = 'admin';
+                      }
+                    }}
+                    className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 text-neutral-900 transition active:scale-98 group cursor-pointer mt-2 border-t border-neutral-200/60 pt-3 text-left"
+                  >
+                    <div className="flex items-center space-x-3">
+                      <div className="w-8 h-8 rounded-lg bg-neutral-200/80 text-neutral-800 flex items-center justify-center transition shrink-0">
+                        <Shield size={16} />
                       </div>
-                      <div className="text-[10px] text-neutral-500">에셋 등록 및 삭제 관리</div>
+                      <div>
+                        <div className="text-xs font-bold flex items-center space-x-1">
+                          <span>스티커 관리자 페이지</span>
+                          <ChevronRight size={12} className="text-neutral-600" />
+                        </div>
+                        <div className="text-[10px] text-neutral-500">에셋 등록 및 삭제 관리</div>
+                      </div>
                     </div>
-                  </div>
-                  <ChevronRight size={14} className="text-neutral-400 group-hover:text-neutral-600 shrink-0" />
-                </button>
+                    <ChevronRight size={14} className="text-neutral-400 group-hover:text-neutral-600 shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onClose();
+                      if (onOpenFilterTuner) {
+                        onOpenFilterTuner();
+                      } else {
+                        window.location.hash = 'filter-tuner';
+                      }
+                    }}
+                    className="side-menu-filter-tuner-btn w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-100 text-neutral-900 transition active:scale-98 group cursor-pointer text-left"
+                  >
+                    <div className="flex items-center space-x-3">
+                      <div className="w-8 h-8 rounded-lg bg-neutral-200/80 text-neutral-800 flex items-center justify-center transition shrink-0">
+                        <SlidersHorizontal size={16} />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold flex items-center space-x-1">
+                          <span>폴라로이드 필터 튜닝</span>
+                          <span className="text-[9px] font-extrabold px-1 py-0.2 rounded bg-black text-white">DEV</span>
+                        </div>
+                        <div className="text-[10px] text-neutral-500">실시간 색감 조정 · JSON 추출</div>
+                      </div>
+                    </div>
+                    <ChevronRight size={14} className="text-neutral-400 group-hover:text-neutral-600 shrink-0" />
+                  </button>
+                </>
               )}
             </div>
           </div>

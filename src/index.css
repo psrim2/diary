@@ -396,3 +396,31 @@ canvas {
   background-size: 140px 140px;
 }
 
+/* 개발자용 폴라로이드 필터 튜닝 슬라이더 썸 커스텀 */
+.filter-tuner-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #111111;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.filter-tuner-range::-webkit-slider-thumb:active {
+  transform: scale(1.15);
+}
+
+.filter-tuner-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #111111;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+

@@ -26,6 +26,7 @@ function loadFirebase() {
 const DiaryCanvas = lazy(() => import('./components/DiaryCanvas'));
 const AdminPage = lazy(() => import('./components/AdminPage'));
 const YearlyCalendarModal = lazy(() => import('./components/YearlyCalendarModal'));
+const FilterTunerPage = lazy(() => import('./components/FilterTunerPage'));
 
 // 이전 기본 샘플 더미 데이터 ID (초기 무데이터 상태를 위해 자동 필터링)
 const LEGACY_SAMPLE_IDS = new Set(['entry-2026-11-15', 'entry-2026-11-17']);
@@ -215,11 +216,29 @@ export default function App() {
     );
   };
 
+  const checkIsFilterTunerPath = () => {
+    if (typeof window === 'undefined') return false;
+    const p = window.location.pathname.toLowerCase();
+    const h = window.location.hash.toLowerCase();
+    const s = window.location.search.toLowerCase();
+    return (
+      p === '/filter-tuner' ||
+      p.endsWith('/filter-tuner') ||
+      p.endsWith('/filter-tuner/') ||
+      p.includes('/filter-tuner') ||
+      h === '#filter-tuner' ||
+      h.startsWith('#filter-tuner') ||
+      s.includes('filter-tuner')
+    );
+  };
+
   const [isAdminView, setIsAdminView] = useState(checkIsAdminPath);
+  const [isFilterTunerView, setIsFilterTunerView] = useState(checkIsFilterTunerPath);
 
   useEffect(() => {
     const handleRouteCheck = () => {
       setIsAdminView(checkIsAdminPath());
+      setIsFilterTunerView(checkIsFilterTunerPath());
     };
     window.addEventListener('popstate', handleRouteCheck);
     window.addEventListener('hashchange', handleRouteCheck);
@@ -230,6 +249,7 @@ export default function App() {
   }, []);
 
   const handleOpenAdmin = () => {
+    setIsFilterTunerView(false);
     setIsAdminView(true);
     try {
       window.history.pushState({ view: 'admin' }, '', '#admin');
@@ -251,6 +271,46 @@ export default function App() {
     }
   };
 
+  const handleOpenFilterTuner = () => {
+    setIsAdminView(false);
+    setIsFilterTunerView(true);
+    try {
+      window.history.pushState({ view: 'filter-tuner' }, '', '#filter-tuner');
+    } catch {
+      window.location.hash = 'filter-tuner';
+    }
+  };
+
+  const handleCloseFilterTuner = () => {
+    setIsFilterTunerView(false);
+    try {
+      if (window.location.hash.includes('filter-tuner')) {
+        window.history.back();
+      } else if (window.location.pathname.includes('/filter-tuner')) {
+        window.history.pushState(null, '', window.location.pathname.replace(/\/filter-tuner\/?$/, '') || '/');
+      }
+    } catch {
+      window.location.hash = '';
+    }
+  };
+
+  // 독립된 개발자용 폴라로이드 필터 튜닝 화면 (#filter-tuner / /filter-tuner - Lazy Loading)
+  if (isFilterTunerView) {
+    return (
+      <ErrorBoundary>
+        <Suspense
+          fallback={
+            <div className="w-full h-[100dvh] flex items-center justify-center app-paper-bg text-neutral-500 text-xs font-medium">
+              필터 튜닝 화면 불러오는 중...
+            </div>
+          }
+        >
+          <FilterTunerPage onBack={handleCloseFilterTuner} />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
   // 독립된 관리자 페이지 (URL 직접 입력, #admin 해시, 사이드 메뉴 바로가기 모두 지원 - Lazy Loading)
   if (isAdminView) {
     return (
@@ -268,7 +328,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <DiaryMainApp onOpenAdmin={handleOpenAdmin} />
+      <DiaryMainApp onOpenAdmin={handleOpenAdmin} onOpenFilterTuner={handleOpenFilterTuner} />
     </ErrorBoundary>
   );
 }
@@ -319,7 +379,7 @@ function sanitizeCloudDiaries(rawList) {
   return deduplicateDiariesByDate(sanitized);
 }
 
-function DiaryMainApp({ onOpenAdmin }) {
+function DiaryMainApp({ onOpenAdmin, onOpenFilterTuner }) {
   // 로컬스토리지에서 일기 불러오기 (기본값: 아무 데이터도 없는 빈 배열 [] & 날짜별 중복 자동 정리 & 방어적 파싱)
   const [diaries, setDiaries] = useState(() => {
     let saved = null;
@@ -1234,6 +1294,7 @@ function DiaryMainApp({ onOpenAdmin }) {
               onLogout={handleRequestLogout}
               onOpenYearView={() => handleOpenYearView(calendarViewingDate.getFullYear(), currentView === 'editor' ? (previousView || 'calendar') : currentView)}
               onOpenAdmin={onOpenAdmin}
+              onOpenFilterTuner={onOpenFilterTuner}
               isThumbnailView={isThumbnailView}
               onSelectListMode={(nextIsThumb) => {
                 setIsThumbnailView(nextIsThumb);

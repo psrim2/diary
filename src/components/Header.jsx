@@ -17,6 +17,7 @@ export default function Header({
   onLogin,
   onLogout,
   onOpenAdmin,
+  onOpenFilterTuner,
   isThumbnailView,
   onSelectListMode,
   editorPrefs,
@@ -179,6 +180,7 @@ export default function Header({
         onLogin={onLogin}
         onLogout={onLogout}
         onOpenAdmin={onOpenAdmin}
+        onOpenFilterTuner={onOpenFilterTuner}
         editorPrefs={editorPrefs}
         onUpdateEditorPrefs={onUpdateEditorPrefs}
       />
