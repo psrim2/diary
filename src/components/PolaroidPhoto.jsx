@@ -114,6 +114,7 @@ export default function PolaroidPhoto({
   // border-box(좌우 1px 보더 총 2px)를 고려해 내부 정사각형 사진 창이 좌우 정확히 대칭되도록 계산
   const innerWidthPx = Math.max(80, Math.round(outerWidthPx) - sidePad * 2 - 2);
   const chinHeight = Math.max(44, Math.round(76 * safeScale));
+  const chinTopPad = Math.max(6, Math.round(12 * safeScale));
   const scaledFontSize = Math.max(10, Math.round((captionFontSize || 18) * safeScale));
   const resolvedFontWeight =
     captionFontWeight ||
@@ -290,6 +291,7 @@ export default function PolaroidPhoto({
         ref={chinRef}
         style={{
           height: `${chinHeight}px`,
+          paddingTop: `${chinTopPad}px`,
         }}
         onPointerDown={(e) => {
           if (!isViewMode) e.stopPropagation();
@@ -298,7 +300,7 @@ export default function PolaroidPhoto({
           if (!isViewMode) e.stopPropagation();
         }}
         onClick={!isViewMode && !isEditingCaption ? startEditingCaption : (e) => { if (!isViewMode) e.stopPropagation(); }}
-        className={`diary-photo-chin w-full flex items-center overflow-hidden ${
+        className={`diary-photo-chin w-full flex items-start overflow-hidden ${
           !isViewMode ? 'cursor-text' : ''
         }`}
         title={!isViewMode ? '클릭하여 텍스트 입력' : undefined}
