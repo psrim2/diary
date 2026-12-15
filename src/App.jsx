@@ -788,6 +788,22 @@ function DiaryMainApp({ onOpenAdmin, onOpenFilterTuner }) {
     };
   }, [user?.uid]);
 
+  // 전역 폴라로이드 필터 설정 실시간 구독 (어드민 튜닝 화면에서 즉시 적용 시 모든 기기·사용자 실시간 반영)
+  useEffect(() => {
+    let isCancelled = false;
+    let unsubFilter = () => {};
+    loadFirebase()
+      .then((fb) => {
+        if (isCancelled) return;
+        unsubFilter = fb.subscribeToPolaroidFilterConfig();
+      })
+      .catch(() => {});
+    return () => {
+      isCancelled = true;
+      unsubFilter();
+    };
+  }, []);
+
   // 브라우저 탭/창 간 0ms 즉각 동기화 (BroadcastChannel)
   useEffect(() => {
     if (typeof window === 'undefined' || !('BroadcastChannel' in window)) return;
@@ -824,8 +840,9 @@ function DiaryMainApp({ onOpenAdmin, onOpenFilterTuner }) {
           const deduped = sanitizeCloudDiaries(freshDiaries);
           setDiaries((prev) => mergeCloudWithLocalDiaries(deduped, prev));
         }
-        // 스티커 에셋 최신화 (삭제된 스티커 묘비 등 반영)
+        // 스티커 에셋 및 폴라로이드 전역 필터 최신화
         fb.fetchDecorationsOnce().catch(() => {});
+        fb.fetchPolaroidFilterConfigOnce().catch(() => {});
       } catch (e) {
         console.warn('[Sync] Foreground sync error:', e);
       }

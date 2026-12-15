@@ -500,9 +500,9 @@ export default function SideMenuDrawer({
                       <div>
                         <div className="text-xs font-bold flex items-center space-x-1">
                           <span>폴라로이드 필터 튜닝</span>
-                          <span className="text-[9px] font-extrabold px-1 py-0.2 rounded bg-black text-white">DEV</span>
+                          <span className="text-[9px] font-extrabold px-1 py-0.2 rounded bg-black text-white">ADMIN</span>
                         </div>
-                        <div className="text-[10px] text-neutral-500">실시간 색감 조정 · JSON 추출</div>
+                        <div className="text-[10px] text-neutral-500">실시간 색감 조정 · 앱 즉시 적용</div>
                       </div>
                     </div>
                     <ChevronRight size={14} className="text-neutral-400 group-hover:text-neutral-600 shrink-0" />

@@ -10,24 +10,49 @@ import {
   SlidersHorizontal,
   Sparkles,
   Frame,
+  ShieldAlert,
+  Loader2,
+  CloudUpload,
 } from 'lucide-react';
 import {
   DEFAULT_FILTER_PARAMS,
   FILTER_SLIDER_SPECS,
+  getActivePolaroidFilterParams,
+  areFilterParamsEqual,
   preparePreviewBufferFromFile,
   createSamplePreviewBuffer,
   renderFilteredToCanvas,
 } from '../utils/polaroidFilterEngine';
+import {
+  ADMIN_EMAIL,
+  subscribeToAuthChanges,
+  loginWithGoogle,
+  handleRedirectLoginResult,
+  subscribeToPolaroidFilterConfig,
+  savePolaroidFilterConfig,
+} from '../firebase';
 import { triggerHaptic } from '../utils/haptics';
 
 export default function FilterTunerPage({ onBack }) {
-  const [params, setParams] = useState(() => ({ ...DEFAULT_FILTER_PARAMS }));
+  // 관리자 계정(psrim2@gmail.com) 인증 가드 상태
+  const [user, setUser] = useState(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+
+  // 현재 앱에 실시간 적용 중인 필터 수치 + 사용자가 편집 중인 수치
+  const [appliedParams, setAppliedParams] = useState(() => ({ ...getActivePolaroidFilterParams() }));
+  const [params, setParams] = useState(() => ({ ...getActivePolaroidFilterParams() }));
+  const [isApplying, setIsApplying] = useState(false);
+  const [lastAppliedAtMs, setLastAppliedAtMs] = useState(0);
+  const hasUserEditedRef = useRef(false);
+
   const [imageMeta, setImageMeta] = useState(null); // { name, width, height, originalWidth, originalHeight }
   const [isLoadingImage, setIsLoadingImage] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
   const [isPolaroidFramePreview, setIsPolaroidFramePreview] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
+  const [toastState, setToastState] = useState(null); // { message: string, type: 'success' | 'error' }
 
   const fileInputRef = useRef(null);
   const canvasRef = useRef(null);
@@ -39,13 +64,65 @@ export default function FilterTunerPage({ onBack }) {
   const comparePressStartRef = useRef(0);
   const compareWasActiveOnDownRef = useRef(false);
 
-  const showToast = useCallback((msg) => {
-    setToastMessage(msg);
+  const showToast = useCallback((msg, type = 'success') => {
+    setToastState({ message: msg, type });
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => {
-      setToastMessage('');
-    }, 2200);
+      setToastState(null);
+    }, 2800);
   }, []);
+
+  // 1. 인증 상태 감지 (오직 psrim2@gmail.com 관리자 계정만 접근 허용)
+  useEffect(() => {
+    handleRedirectLoginResult().catch(() => {});
+    const unsubscribe = subscribeToAuthChanges((currentUser) => {
+      setUser(currentUser || null);
+      setIsAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const isAuthorizedAdmin =
+    Boolean(user) &&
+    (user.email || '').trim().toLowerCase() === ADMIN_EMAIL.trim().toLowerCase();
+
+  // 2. 관리자 인증 완료 시 Firestore 전역 폴라로이드 필터 설정 실시간 구독
+  useEffect(() => {
+    if (!isAuthorizedAdmin) return;
+    const unsub = subscribeToPolaroidFilterConfig((liveParams, meta) => {
+      setAppliedParams({ ...liveParams });
+      if (meta?.updatedAtMs) {
+        setLastAppliedAtMs(meta.updatedAtMs);
+      }
+      if (!hasUserEditedRef.current) {
+        setParams({ ...liveParams });
+      }
+    });
+    return () => unsub();
+  }, [isAuthorizedAdmin]);
+
+  const handleGoBack = () => {
+    triggerHaptic('light');
+    if (onBack) {
+      onBack();
+    } else {
+      window.location.hash = '';
+    }
+  };
+
+  const handleAdminLogin = async () => {
+    setAuthError('');
+    setIsLoggingIn(true);
+    try {
+      await loginWithGoogle(true);
+    } catch (err) {
+      if (err?.code !== 'auth/popup-closed-by-user') {
+        setAuthError(err?.message || '로그인 중 오류가 발생했습니다.');
+      }
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -146,6 +223,7 @@ export default function FilterTunerPage({ onBack }) {
 
   const handleSliderChange = (key, value) => {
     const numeric = Number(value);
+    hasUserEditedRef.current = true;
     setParams((prev) => {
       if (prev[key] === numeric) return prev;
       return { ...prev, [key]: numeric };
@@ -154,9 +232,45 @@ export default function FilterTunerPage({ onBack }) {
 
   const handleResetAll = () => {
     triggerHaptic('light');
+    hasUserEditedRef.current = true;
     setParams({ ...DEFAULT_FILTER_PARAMS });
     setShowOriginal(false);
-    showToast('모든 수치가 기본값(0)으로 초기화되었습니다.');
+    showToast('모든 수치가 0으로 초기화되었습니다. (미적용 상태)');
+  };
+
+  const handleRestoreApplied = () => {
+    triggerHaptic('light');
+    hasUserEditedRef.current = false;
+    setParams({ ...appliedParams });
+    setShowOriginal(false);
+    showToast('현재 앱에 적용된 수치를 불러왔습니다.');
+  };
+
+  const handleApplyToApp = async () => {
+    if (isApplying) return;
+    triggerHaptic('medium');
+    setIsApplying(true);
+    try {
+      const result = await savePolaroidFilterConfig(params);
+      hasUserEditedRef.current = false;
+      setAppliedParams({ ...result.params });
+      setParams({ ...result.params });
+      if (result.updatedAtMs) {
+        setLastAppliedAtMs(result.updatedAtMs);
+      }
+      if (result.savedToCloud) {
+        showToast('앱 전체 폴라로이드에 즉시 적용되었습니다!', 'success');
+      } else if (result.queuedOffline) {
+        showToast('현재 기기에 즉시 적용됨 (온라인 연결 시 자동 동기화)', 'success');
+      } else {
+        showToast('로컬 앱에 즉시 적용되었습니다. (클라우드 미연결)', 'success');
+      }
+    } catch (err) {
+      console.error('[FilterTuner] 앱 적용 오류:', err);
+      showToast(`적용 실패: ${err?.message || '권한 또는 네트워크를 확인해 주세요.'}`, 'error');
+    } finally {
+      setIsApplying(false);
+    }
   };
 
   const handleCopyJson = async () => {
@@ -219,6 +333,87 @@ export default function FilterTunerPage({ onBack }) {
   };
 
   const hasModifiedAny = Object.values(params).some((v) => v !== 0);
+  const hasUnsavedChanges = !areFilterParamsEqual(params, appliedParams);
+
+  // 인증 확인 중 로딩 화면
+  if (isAuthLoading) {
+    return (
+      <div className="filter-tuner-auth-loading w-full h-[100dvh] flex items-center justify-center app-paper-bg text-neutral-600 text-xs font-semibold gap-2">
+        <Loader2 size={16} className="animate-spin" />
+        <span>관리자 권한을 확인하는 중입니다...</span>
+      </div>
+    );
+  }
+
+  // 비로그인 또는 비인가 계정 접근 차단 게이트 (오직 psrim2@gmail.com만 허용)
+  if (!isAuthorizedAdmin) {
+    return (
+      <div className="filter-tuner-auth-gate w-full h-[100dvh] overflow-y-auto app-paper-bg text-neutral-900">
+        <div className="p-6 max-w-md mx-auto min-h-full flex flex-col justify-center">
+          <button
+            type="button"
+            onClick={handleGoBack}
+            className="self-start mb-6 text-sm font-semibold text-neutral-600 hover:text-black flex items-center space-x-1.5 px-3 py-1.5 rounded-xl hover:bg-black/5 transition cursor-pointer"
+          >
+            <ArrowLeft size={16} />
+            <span>다이어리로 돌아가기</span>
+          </button>
+
+          <div className="rounded-3xl bg-white/95 border border-black/10 p-6 shadow-xs space-y-4">
+            <div className="w-11 h-11 rounded-2xl bg-neutral-100 text-neutral-800 flex items-center justify-center">
+              <ShieldAlert size={22} />
+            </div>
+
+            <div>
+              <h1 className="text-lg font-extrabold text-black">
+                관리자 전용 페이지
+              </h1>
+              <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
+                폴라로이드 필터 튜닝 및 실시간 적용 기능은 관리자 계정에서만 접근할 수 있습니다.
+              </p>
+            </div>
+
+            {user && (
+              <div
+                role="alert"
+                className="filter-tuner-access-denied rounded-2xl border border-red-200 bg-red-50/90 text-red-700 p-3.5 text-xs space-y-1"
+              >
+                <p className="font-bold">접근 권한이 없습니다</p>
+                <p className="text-[11px] text-red-600/90">
+                  현재 로그인 계정: {user.email || '알 수 없는 계정'}
+                </p>
+              </div>
+            )}
+
+            {authError && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 text-red-600 p-3 text-xs">
+                {authError}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleAdminLogin}
+                disabled={isLoggingIn}
+                className="w-full py-2.5 px-4 rounded-xl bg-black hover:bg-neutral-800 disabled:opacity-50 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {isLoggingIn ? <Loader2 size={14} className="animate-spin" /> : null}
+                <span>{user ? '관리자 계정으로 로그인' : '구글 로그인'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleGoBack}
+                className="w-full py-2.5 px-4 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-bold transition cursor-pointer"
+              >
+                다이어리로 돌아가기
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="filter-tuner-page w-full h-[100dvh] flex flex-col app-paper-bg text-neutral-900 overflow-hidden select-none">
@@ -237,14 +432,7 @@ export default function FilterTunerPage({ onBack }) {
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
-            onClick={() => {
-              triggerHaptic('light');
-              if (onBack) {
-                onBack();
-              } else {
-                window.location.hash = '';
-              }
-            }}
+            onClick={handleGoBack}
             className="p-2 -ml-1.5 rounded-full hover:bg-black/5 active:scale-95 transition cursor-pointer shrink-0"
             title="다이어리로 돌아가기"
             aria-label="다이어리로 돌아가기"
@@ -257,11 +445,11 @@ export default function FilterTunerPage({ onBack }) {
                 폴라로이드 필터 튜닝
               </h1>
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-black text-white tracking-wider shrink-0">
-                DEV
+                ADMIN
               </span>
             </div>
             <p className="text-[11px] text-neutral-500 truncate hidden sm:block">
-              HTML5 Canvas 실시간 픽셀 색감 튜닝 · JSON 수치 추출
+              HTML5 Canvas 실시간 색감 튜닝 · 재빌드 없이 앱 전체 즉시 적용
             </p>
           </div>
         </div>
@@ -429,12 +617,33 @@ export default function FilterTunerPage({ onBack }) {
         {/* ============================================================== */}
         <aside className="filter-tuner-controls-panel flex-1 min-h-0 flex flex-col bg-white/95 lg:bg-[#FAFAFA] overflow-hidden">
           {/* 패널 헤더 */}
-          <div className="px-4 sm:px-5 py-3 border-b border-neutral-200/80 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-1.5">
-              <SlidersHorizontal size={14} className="text-neutral-700" />
-              <span className="text-xs font-extrabold text-neutral-900">색감 파라미터 (8종)</span>
+          <div className="px-4 sm:px-5 py-3 border-b border-neutral-200/80 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <SlidersHorizontal size={14} className="text-neutral-700 shrink-0" />
+              <span className="text-xs font-extrabold text-neutral-900 truncate">색감 파라미터 (8종)</span>
+              {hasUnsavedChanges ? (
+                <span className="filter-tuner-status-badge inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  미적용
+                </span>
+              ) : (
+                <span className="filter-tuner-status-badge inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  적용 중
+                </span>
+              )}
             </div>
-            <span className="text-[10px] text-neutral-400">수치 클릭 시 개별 0 초기화</span>
+            {hasUnsavedChanges ? (
+              <button
+                type="button"
+                onClick={handleRestoreApplied}
+                className="text-[10px] font-bold text-neutral-600 hover:text-black underline underline-offset-2 shrink-0 cursor-pointer"
+              >
+                적용값 복원
+              </button>
+            ) : (
+              <span className="text-[10px] text-neutral-400 shrink-0">수치 클릭 시 0 초기화</span>
+            )}
           </div>
 
           {/* 슬라이더 목록 (스크롤 가능) */}
@@ -509,8 +718,13 @@ export default function FilterTunerPage({ onBack }) {
 
             {/* 현재 JSON 수치 미리보기 */}
             <div className="pt-2">
-              <div className="text-[10px] font-bold text-neutral-400 mb-1.5 px-0.5">
-                현재 필터 JSON 미리보기
+              <div className="flex items-center justify-between text-[10px] font-bold text-neutral-400 mb-1.5 px-0.5">
+                <span>현재 필터 JSON 미리보기</span>
+                {lastAppliedAtMs > 0 && (
+                  <span className="font-medium text-neutral-400">
+                    최근 적용: {new Date(lastAppliedAtMs).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
               </div>
               <pre className="filter-tuner-json-preview w-full rounded-2xl bg-neutral-900 text-neutral-100 text-[11px] font-mono p-3 overflow-x-auto leading-relaxed select-text">
                 {JSON.stringify(params, null, 2)}
@@ -518,38 +732,63 @@ export default function FilterTunerPage({ onBack }) {
             </div>
           </div>
 
-          {/* 하단 고정 액션 버튼: 전체 초기화 + 현재 수치 JSON 복사 */}
+          {/* 하단 고정 액션 버튼: 전체 초기화 + JSON 복사 + 앱 즉시 적용 */}
           <div className="px-4 sm:px-5 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom,0.85rem))] border-t border-neutral-200/80 bg-white flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleResetAll}
-              disabled={!hasModifiedAny}
-              className="filter-tuner-reset-btn py-2.5 px-3.5 rounded-xl border border-neutral-200 bg-neutral-100 hover:bg-neutral-200 disabled:opacity-45 active:scale-95 text-neutral-800 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
+              disabled={!hasModifiedAny || isApplying}
+              className="filter-tuner-reset-btn py-2.5 px-3 rounded-xl border border-neutral-200 bg-neutral-100 hover:bg-neutral-200 disabled:opacity-45 active:scale-95 text-neutral-800 text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed shrink-0"
+              title="모든 수치를 0으로 초기화"
             >
               <RotateCcw size={14} strokeWidth={2.3} />
-              <span>전체 초기화</span>
+              <span>초기화</span>
             </button>
 
             <button
               type="button"
               onClick={handleCopyJson}
-              className="filter-tuner-copy-json-btn flex-1 py-2.5 px-4 rounded-xl bg-black hover:bg-neutral-800 active:scale-95 text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="filter-tuner-copy-json-btn py-2.5 px-3 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-100 active:scale-95 text-neutral-800 text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer shrink-0"
+              title="현재 수치 JSON 복사"
             >
               <Copy size={14} strokeWidth={2.3} />
-              <span>현재 수치 JSON 복사</span>
+              <span>JSON</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleApplyToApp}
+              disabled={isApplying}
+              className="filter-tuner-apply-btn flex-1 py-2.5 px-3.5 rounded-xl bg-black hover:bg-neutral-800 disabled:opacity-60 active:scale-95 text-white text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+            >
+              {isApplying ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" strokeWidth={2.5} />
+                  <span>적용 중...</span>
+                </>
+              ) : (
+                <>
+                  <CloudUpload size={14} strokeWidth={2.3} />
+                  <span>{hasUnsavedChanges ? '앱에 즉시 적용' : '현재 수치 적용됨'}</span>
+                </>
+              )}
             </button>
           </div>
         </aside>
       </div>
 
-      {/* 토스트 알림 ("복사되었습니다" 등) */}
-      {toastMessage && (
+      {/* 토스트 알림 ("복사되었습니다", "앱 전체 폴라로이드에 즉시 적용되었습니다!" 등) */}
+      {toastState?.message && (
         <div
           role="status"
-          className="filter-tuner-toast fixed bottom-20 left-1/2 -translate-x-1/2 z-[120] bg-neutral-900/95 text-white text-xs font-bold py-2.5 px-4 rounded-full shadow-lg backdrop-blur-xs animate-fadeIn flex items-center gap-2 pointer-events-none"
+          className="filter-tuner-toast fixed bottom-20 left-1/2 -translate-x-1/2 z-[120] max-w-[90vw] bg-neutral-900/95 text-white text-xs font-bold py-2.5 px-4 rounded-full shadow-lg backdrop-blur-xs animate-fadeIn flex items-center gap-2 pointer-events-none"
         >
-          <Check size={14} className="text-emerald-400 shrink-0" strokeWidth={2.8} />
-          <span>{toastMessage}</span>
+          {toastState.type === 'error' ? (
+            <ShieldAlert size={14} className="text-red-400 shrink-0" strokeWidth={2.6} />
+          ) : (
+            <Check size={14} className="text-emerald-400 shrink-0" strokeWidth={2.8} />
+          )}
+          <span className="truncate">{toastState.message}</span>
         </div>
       )}
     </div>

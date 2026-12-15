@@ -17,7 +17,7 @@ export const DEFAULT_FILTER_PARAMS = {
   grain: 0,
 };
 
-// 개발자 튜닝 화면(#filter-tuner)에서 최종 확정된 폴라로이드 전용 색감 필터 수치
+// 개발자 튜닝 화면(#filter-tuner)에서 최종 확정된 폴라로이드 전용 색감 필터 기본 수치
 export const POLAROID_APPLIED_FILTER_PARAMS = {
   brightness: 17,
   contrast: 70,
@@ -28,6 +28,110 @@ export const POLAROID_APPLIED_FILTER_PARAMS = {
   vignette: 100,
   grain: 66,
 };
+
+export const POLAROID_FILTER_STORAGE_KEY = 'analog_diary_polaroid_filter_v1';
+
+const clampInt = (value, min, max, fallback) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(num)));
+};
+
+export function sanitizePolaroidFilterParams(raw, fallback = POLAROID_APPLIED_FILTER_PARAMS) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    brightness: clampInt(src.brightness, -100, 100, fallback.brightness),
+    contrast: clampInt(src.contrast, -100, 100, fallback.contrast),
+    saturation: clampInt(src.saturation, -100, 100, fallback.saturation),
+    temperature: clampInt(src.temperature, -100, 100, fallback.temperature),
+    tint: clampInt(src.tint, -100, 100, fallback.tint),
+    fade: clampInt(src.fade, 0, 100, fallback.fade),
+    vignette: clampInt(src.vignette, 0, 100, fallback.vignette),
+    grain: clampInt(src.grain, 0, 100, fallback.grain),
+  };
+}
+
+export function areFilterParamsEqual(a, b) {
+  if (!a || !b) return false;
+  return (
+    a.brightness === b.brightness &&
+    a.contrast === b.contrast &&
+    a.saturation === b.saturation &&
+    a.temperature === b.temperature &&
+    a.tint === b.tint &&
+    a.fade === b.fade &&
+    a.vignette === b.vignette &&
+    a.grain === b.grain
+  );
+}
+
+function readStoredPolaroidFilterParams() {
+  if (typeof window === 'undefined') return { ...POLAROID_APPLIED_FILTER_PARAMS };
+  try {
+    const raw = window.localStorage.getItem(POLAROID_FILTER_STORAGE_KEY);
+    if (!raw) return { ...POLAROID_APPLIED_FILTER_PARAMS };
+    const parsed = JSON.parse(raw);
+    const payload = parsed && typeof parsed === 'object' && parsed.params ? parsed.params : parsed;
+    return sanitizePolaroidFilterParams(payload, POLAROID_APPLIED_FILTER_PARAMS);
+  } catch {
+    return { ...POLAROID_APPLIED_FILTER_PARAMS };
+  }
+}
+
+let activePolaroidFilterParams = readStoredPolaroidFilterParams();
+const activeFilterListeners = new Set();
+
+export function getActivePolaroidFilterParams() {
+  return activePolaroidFilterParams;
+}
+
+export function setActivePolaroidFilterParams(nextParams, options = {}) {
+  const sanitized = sanitizePolaroidFilterParams(nextParams, POLAROID_APPLIED_FILTER_PARAMS);
+  const changed = !areFilterParamsEqual(activePolaroidFilterParams, sanitized);
+  activePolaroidFilterParams = sanitized;
+
+  if (options.persist !== false && typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(
+        POLAROID_FILTER_STORAGE_KEY,
+        JSON.stringify({
+          params: sanitized,
+          updatedAtMs: options.updatedAtMs || Date.now(),
+        })
+      );
+    } catch {}
+  }
+
+  if (changed) {
+    activeFilterListeners.forEach((listener) => {
+      try {
+        listener(sanitized);
+      } catch {}
+    });
+  }
+
+  return sanitized;
+}
+
+let hasBoundStorageListener = false;
+function ensureStorageListener() {
+  if (hasBoundStorageListener || typeof window === 'undefined') return;
+  hasBoundStorageListener = true;
+  window.addEventListener('storage', (event) => {
+    if (event.key !== POLAROID_FILTER_STORAGE_KEY) return;
+    const next = readStoredPolaroidFilterParams();
+    setActivePolaroidFilterParams(next, { persist: false });
+  });
+}
+
+export function subscribeActivePolaroidFilter(listener) {
+  if (typeof listener !== 'function') return () => {};
+  ensureStorageListener();
+  activeFilterListeners.add(listener);
+  return () => {
+    activeFilterListeners.delete(listener);
+  };
+}
 
 export const FILTER_SLIDER_SPECS = [
   {
@@ -508,7 +612,7 @@ function makeFilteredCacheKey(src, params, size) {
   return `${size}|${params.brightness},${params.contrast},${params.saturation},${params.temperature},${params.tint},${params.fade},${params.vignette},${params.grain}|${src}`;
 }
 
-export function getCachedFilteredPolaroidUrl(src, params = POLAROID_APPLIED_FILTER_PARAMS, size = 720) {
+export function getCachedFilteredPolaroidUrl(src, params = getActivePolaroidFilterParams(), size = 720) {
   if (!src) return null;
   const key = makeFilteredCacheKey(src, params, size);
   return filteredPolaroidCache.get(key) || null;
@@ -532,7 +636,7 @@ function loadImageForCanvas(src) {
  */
 export async function renderPolaroidFilteredDataUrl(
   src,
-  params = POLAROID_APPLIED_FILTER_PARAMS,
+  params = getActivePolaroidFilterParams(),
   targetSize = 720
 ) {
   if (!src || typeof document === 'undefined') return src;

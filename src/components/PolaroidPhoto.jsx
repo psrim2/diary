@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { getFontLetterSpacing } from '../constants';
 import {
-  POLAROID_APPLIED_FILTER_PARAMS,
+  getActivePolaroidFilterParams,
+  subscribeActivePolaroidFilter,
   getCachedFilteredPolaroidUrl,
   renderPolaroidFilteredDataUrl,
 } from '../utils/polaroidFilterEngine';
@@ -125,24 +126,41 @@ export default function PolaroidPhoto({
 
   const hasCaptionText = Boolean(caption && caption.trim().length > 0);
 
+  // 실시간 전역 폴라로이드 필터 수치 구독 (어드민 튜닝 화면에서 즉시 적용 시 실시간 반영)
+  const [activeFilterParams, setActiveFilterParams] = useState(() => getActivePolaroidFilterParams());
+
+  useEffect(() => {
+    setActiveFilterParams(getActivePolaroidFilterParams());
+    return subscribeActivePolaroidFilter((nextParams) => {
+      setActiveFilterParams(nextParams);
+    });
+  }, []);
+
   // Canvas 필터 렌더링 결과 URL (캐시 히트 시 0ms 동기 적용)
   const [filteredSrc, setFilteredSrc] = useState(
-    () => getCachedFilteredPolaroidUrl(src, POLAROID_APPLIED_FILTER_PARAMS) || src
+    () => getCachedFilteredPolaroidUrl(src, getActivePolaroidFilterParams()) || src
   );
+  const lastRenderedRawSrcRef = useRef(src);
 
   useEffect(() => {
     if (!src) {
+      lastRenderedRawSrcRef.current = '';
       setFilteredSrc('');
       return;
     }
-    const cached = getCachedFilteredPolaroidUrl(src, POLAROID_APPLIED_FILTER_PARAMS);
+    const cached = getCachedFilteredPolaroidUrl(src, activeFilterParams);
     if (cached) {
+      lastRenderedRawSrcRef.current = src;
       setFilteredSrc(cached);
       return;
     }
     let cancelled = false;
-    setFilteredSrc(src);
-    renderPolaroidFilteredDataUrl(src, POLAROID_APPLIED_FILTER_PARAMS, 720).then((resultUrl) => {
+    // 새 사진으로 바뀐 경우에만 즉시 원본 표시 후 필터 적용 (동일 사진 필터만 변경 시 깜빡임 없이 전환)
+    if (lastRenderedRawSrcRef.current !== src) {
+      lastRenderedRawSrcRef.current = src;
+      setFilteredSrc(src);
+    }
+    renderPolaroidFilteredDataUrl(src, activeFilterParams, 720).then((resultUrl) => {
       if (!cancelled && resultUrl) {
         setFilteredSrc(resultUrl);
       }
@@ -150,7 +168,7 @@ export default function PolaroidPhoto({
     return () => {
       cancelled = true;
     };
-  }, [src]);
+  }, [src, activeFilterParams]);
 
   const [isEditingCaption, setIsEditingCaption] = useState(false);
   const inputRef = useRef(null);
