@@ -2855,28 +2855,45 @@ export default function DiaryCanvas({
               <div className={`diary-header-sticker-slot ${activeWeather ? (isImageAsset(activeWeather) ? 'slot-has-image' : 'slot-has-emoji') : 'slot-empty'} relative z-10 w-[92px] h-[92px] -mt-7 flex items-end justify-center shrink-0 overflow-visible`}>
                 {activeWeather ? (
                   !isViewMode ? (
-                    <button
-                      type="button"
-                      onClick={() => setIsWeatherOpen(!isWeatherOpen)}
-                      className="diary-header-sticker-btn w-[92px] h-[92px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-end justify-center overflow-visible"
-                      title="날씨 / 대표 스티커 선택"
-                    >
-                      {isImageAsset(activeWeather) ? (
-                        <img
-                          src={upgradePresetSvgUrl(typeof activeWeather === 'string' ? activeWeather : activeWeather?.imageUrl || '')}
-                          alt="대표 아이콘"
-                          decoding="sync"
-                          style={{ imageRendering: '-webkit-optimize-contrast' }}
-                          className="diary-header-sticker-img w-[92px] h-[92px] object-contain object-bottom block select-none overflow-visible"
-                        />
-                      ) : (
-                        <span className="diary-header-sticker-emoji text-7xl leading-none select-none">
-                          {typeof activeWeather === 'string' || typeof activeWeather === 'number'
-                            ? String(activeWeather)
-                            : (activeWeather?.icon || activeWeather?.label || '')}
-                        </span>
-                      )}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setIsWeatherOpen(!isWeatherOpen)}
+                        className="diary-header-sticker-btn w-[92px] h-[92px] bg-transparent border-0 p-0 active:scale-95 cursor-pointer transition flex items-end justify-center overflow-visible"
+                        title="날씨 / 대표 스티커 변경"
+                      >
+                        {isImageAsset(activeWeather) ? (
+                          <img
+                            src={upgradePresetSvgUrl(typeof activeWeather === 'string' ? activeWeather : activeWeather?.imageUrl || '')}
+                            alt="대표 아이콘"
+                            decoding="sync"
+                            style={{ imageRendering: '-webkit-optimize-contrast' }}
+                            className="diary-header-sticker-img w-[92px] h-[92px] object-contain object-bottom block select-none overflow-visible"
+                          />
+                        ) : (
+                          <span className="diary-header-sticker-emoji text-7xl leading-none select-none">
+                            {typeof activeWeather === 'string' || typeof activeWeather === 'number'
+                              ? String(activeWeather)
+                              : (activeWeather?.icon || activeWeather?.label || '')}
+                          </span>
+                        )}
+                      </button>
+                      {/* 편집 모드에서 날짜 옆 대표 스티커 바로 삭제 버튼 */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          triggerHaptic('light');
+                          setWeather('');
+                          setIsWeatherOpen(false);
+                        }}
+                        className="diary-header-sticker-delete-btn absolute top-0 right-0 z-20 w-5 h-5 rounded-full bg-white text-neutral-900 border border-neutral-200 shadow-xs flex items-center justify-center active:scale-90 [@media(hover:hover)]:hover:bg-neutral-50 cursor-pointer transition"
+                        title="대표 스티커 삭제"
+                        aria-label="대표 스티커 삭제"
+                      >
+                        <X size={11} strokeWidth={2.6} />
+                      </button>
+                    </>
                   ) : (
                     isImageAsset(activeWeather) ? (
                       <img

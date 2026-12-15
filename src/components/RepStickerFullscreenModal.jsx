@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, X, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { upgradePresetSvgUrl } from '../utils/canvasLayers';
 import { triggerHaptic } from '../utils/haptics';
 
@@ -297,20 +297,39 @@ export default function RepStickerFullscreenModal({
           <ArrowLeft size={22} strokeWidth={2.5} />
         </button>
 
-        <button
-          type="button"
-          data-rep-interactive="true"
-          onClick={(e) => {
-            e.stopPropagation();
-            triggerHaptic('light');
-            onClose();
-          }}
-          className="rep-sticker-fullscreen-close-btn w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white/90 hover:text-white transition flex items-center justify-center active:scale-95 cursor-pointer"
-          title="닫기"
-          aria-label="닫기"
-        >
-          <X size={20} strokeWidth={2.4} />
-        </button>
+        <div className="flex items-center gap-2">
+          {Boolean(normalizedSelected) && onClear && (
+            <button
+              type="button"
+              data-rep-interactive="true"
+              onClick={(e) => {
+                e.stopPropagation();
+                triggerHaptic('light');
+                onClear();
+              }}
+              className="rep-sticker-fullscreen-delete-btn h-10 px-3.5 rounded-full bg-white/10 hover:bg-red-500/85 text-white/90 hover:text-white text-xs font-bold transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
+              title="대표 스티커 삭제"
+              aria-label="대표 스티커 삭제"
+            >
+              <Trash2 size={14} strokeWidth={2.3} />
+              <span>삭제</span>
+            </button>
+          )}
+          <button
+            type="button"
+            data-rep-interactive="true"
+            onClick={(e) => {
+              e.stopPropagation();
+              triggerHaptic('light');
+              onClose();
+            }}
+            className="rep-sticker-fullscreen-close-btn w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white/90 hover:text-white transition flex items-center justify-center active:scale-95 cursor-pointer"
+            title="닫기"
+            aria-label="닫기"
+          >
+            <X size={20} strokeWidth={2.4} />
+          </button>
+        </div>
       </div>
 
       {/* 2. 중앙 타이틀 + 페이지네이션 점 + 카테고리명 */}
@@ -455,7 +474,11 @@ export default function RepStickerFullscreenModal({
                   onClick={(e) => {
                     e.stopPropagation();
                     triggerHaptic('light');
-                    onSelect(upgradedUrl);
+                    if (isSelected && onClear) {
+                      onClear();
+                    } else {
+                      onSelect(upgradedUrl);
+                    }
                   }}
                   className={`rep-sticker-item rep-sticker-category-${
                     item.category || activeTabId
