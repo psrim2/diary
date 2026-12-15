@@ -31,6 +31,12 @@ export function normalizePhotoLayout(sticker, canonicalWidth = 360) {
 
   const renderedW = POLAROID_OUTER_CANONICAL_W * effectiveScale;
   const renderedH = POLAROID_OUTER_CANONICAL_H * effectiveScale;
+  const halfShrinkX = (POLAROID_OUTER_CANONICAL_W * (1 - effectiveScale)) / 2;
+  const halfShrinkY = (POLAROID_OUTER_CANONICAL_H * (1 - effectiveScale)) / 2;
+  const minLeft = -halfShrinkX;
+  const maxLeft = canonicalWidth - POLAROID_OUTER_CANONICAL_W + halfShrinkX;
+  // 날짜 하단 블랙라인 바로 아래(8px)까지 올라갈 수 있도록 허용 (상단 X/회전 핸들 잘림 방지)
+  const minTop = -halfShrinkY + 8;
 
   let effectiveX = typeof sticker?.x === 'number' ? sticker.x : POLAROID_CENTERED_CANONICAL_X;
   if (effectiveScale === 1) {
@@ -39,17 +45,31 @@ export function normalizePhotoLayout(sticker, canonicalWidth = 360) {
   } else if (storedWidth > 0 && storedWidth < 300) {
     effectiveX = 0;
   } else {
-    const halfShrinkOffset = (POLAROID_OUTER_CANONICAL_W * (1 - effectiveScale)) / 2;
-    const minLeft = -halfShrinkOffset;
-    const maxLeft = canonicalWidth - POLAROID_OUTER_CANONICAL_W + halfShrinkOffset;
     effectiveX = Math.max(minLeft, Math.min(effectiveX, maxLeft));
   }
+
+  const rawY = typeof sticker?.y === 'number' ? sticker.y : 16;
+  const effectiveY = Math.max(minTop, rawY);
+  const visualTop = effectiveY + halfShrinkY;
+  const visualBottom = visualTop + renderedH;
+  const visualLeft = effectiveX + halfShrinkX;
+  const visualRight = visualLeft + renderedW;
 
   return {
     effectiveScale,
     effectiveX,
+    effectiveY,
     renderedW,
     renderedH,
+    halfShrinkX,
+    halfShrinkY,
+    minLeft,
+    maxLeft,
+    minTop,
+    visualLeft,
+    visualRight,
+    visualTop,
+    visualBottom,
   };
 }
 

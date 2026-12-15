@@ -277,8 +277,9 @@ function DiaryStaticPage({ diary, scaleRatio = 1, paperHeightPx = 800 }) {
             const stickerRotation = sticker.rotation || 0;
             const stickerZIndex = typeof sticker.layerOrder === 'number' ? sticker.layerOrder : idx + 1;
             const effectiveX = isPhoto ? photoLayout.effectiveX : (sticker.x || 0);
+            const effectiveY = isPhoto ? photoLayout.effectiveY : (sticker.y || 0);
             const leftPercent = (effectiveX / CANONICAL_WIDTH) * 100;
-            const topPx = Math.round((sticker.y || 0) * scaleRatio);
+            const topPx = Math.round(effectiveY * scaleRatio);
             const basePixelW = isTape ? 112 : isPhoto ? POLAROID_OUTER_CANONICAL_W : 56;
             const scaledPixelW = Math.max(24, Math.round(basePixelW * scaleRatio));
             const resolvedImg = resolveStickerImage(sticker);
@@ -749,10 +750,9 @@ export default function DiaryCanvas({
       if (!s) return;
       const isTape = s.category === 'tape' || s.type === 'tape';
       const isPhoto = s.isPhoto || s.type === 'photo';
-      const approxH = isPhoto
-        ? normalizePhotoLayout(s, CANONICAL_WIDTH).renderedH
-        : (s.height || (isTape ? 32 : 60)) * (s.scale || 1);
-      const bottom = ((s.y || 0) + approxH) * scaleRatio;
+      const bottom = isPhoto
+        ? normalizePhotoLayout(s, CANONICAL_WIDTH).visualBottom * scaleRatio
+        : ((s.y || 0) + (s.height || (isTape ? 32 : 60)) * (s.scale || 1)) * scaleRatio;
       if (bottom > maxY) maxY = bottom;
     });
 
@@ -1598,7 +1598,7 @@ export default function DiaryCanvas({
       }
       photoStickers.forEach((p) => {
         const layout = normalizePhotoLayout(p, CANONICAL_WIDTH);
-        const estBottom = (p.y || 0) + layout.renderedH;
+        const estBottom = layout.visualBottom;
         if (estBottom > maxPhotoBottomY) {
           maxPhotoBottomY = estBottom;
         }
@@ -1995,8 +1995,8 @@ export default function DiaryCanvas({
     });
   };
 
-  // 드래그 이동 (마우스 및 모바일 터치 지원 - 글상자 및 스티커 상하좌우 이동)
-  const handleItemDragStart = (e, type, id, currentX, currentY) => {
+  // 드래그 이동 (마우스 및 모바일 터치 지원 - 글상자 및 스티커/폴라로이드 상하좌우 자유 이동)
+  const handleItemDragStart = (e, type, id, currentX, currentY, extra = {}) => {
     e.stopPropagation();
     if (e.cancelable) e.preventDefault();
 
@@ -2015,9 +2015,14 @@ export default function DiaryCanvas({
       }
     }
 
+    const isPhotoItem = Boolean(extra?.isPhoto);
+    const photoScale = isPhotoItem ? (typeof extra?.scale === 'number' && extra.scale > 0 ? extra.scale : 1) : 1;
+
     setDraggingItem({
       type,
       id,
+      isPhoto: isPhotoItem,
+      photoScale,
       startX: clientX,
       startY: clientY,
       startScrollTop: scrollContainerRef.current?.scrollTop || 0,
@@ -2033,7 +2038,7 @@ export default function DiaryCanvas({
       bringStickerToFront(id);
       setSelectedStickerId(id);
       setSelectedTextId(null);
-      setActiveToolMode('sticker');
+      setActiveToolMode(isPhotoItem ? 'photo' : 'sticker');
     }
   };
 
@@ -2186,28 +2191,44 @@ export default function DiaryCanvas({
         const deltaY = ((clientY - draggingItem.startY) / uniformScale) + scrollDeltaY;
         const maxCanonicalY = paperRect && paperRect.height > 0 && uniformScale > 0 ? paperRect.height / uniformScale : CANONICAL_HEIGHT;
 
-        const newX = Math.max(0, Math.min(CANONICAL_WIDTH - 20, draggingItem.origX + deltaX));
-        const newY = Math.max(0, Math.min(maxCanonicalY - 20, draggingItem.origY + deltaY));
+        // 폴라로이드는 transform-origin: center center로 축소되므로,
+        // 축소된 실제 시각적 테두리(좌/우/상/하)가 캔버스 끝(0~360, 0~maxY)까지 자유롭게 닿도록 음수 오프셋 허용
+        let minX = 0;
+        let maxX = CANONICAL_WIDTH - 20;
+        let minY = 0;
+        let maxY = maxCanonicalY - 20;
+        if (draggingItem.isPhoto) {
+          const pScale = draggingItem.photoScale || 1;
+          const halfShrinkX = (POLAROID_OUTER_CANONICAL_W * (1 - pScale)) / 2;
+          const halfShrinkY = (POLAROID_OUTER_CANONICAL_H * (1 - pScale)) / 2;
+          minX = -halfShrinkX;
+          maxX = CANONICAL_WIDTH - POLAROID_OUTER_CANONICAL_W + halfShrinkX;
+          minY = -halfShrinkY + 8;
+          maxY = Math.max(minY, maxCanonicalY - POLAROID_OUTER_CANONICAL_H + halfShrinkY);
+        }
+
+        const newX = Math.max(minX, Math.min(maxX, draggingItem.origX + deltaX));
+        const newY = Math.max(minY, Math.min(maxY, draggingItem.origY + deltaY));
 
         if (draggingItem.type === 'text') {
           updateTextBlock(draggingItem.id, { x: newX, y: newY });
-
-          // 모바일/태블릿 화면 하단(키보드/툴바) 근처로 드래그 시 속지 부드러운 자동 스크롤
-          if (scrollContainerRef.current) {
-            const containerRect = scrollContainerRef.current.getBoundingClientRect();
-            const bottomThreshold = containerRect.bottom - (keyboardOffsetRef.current > 0 ? 85 : 65);
-            const topThreshold = containerRect.top + 40;
-
-            if (clientY > bottomThreshold && clientY < containerRect.bottom + 60) {
-              const scrollStep = Math.min(20, Math.max(4, (clientY - bottomThreshold) * 0.35));
-              scrollContainerRef.current.scrollTop += scrollStep;
-            } else if (clientY < topThreshold && clientY > containerRect.top - 40) {
-              const scrollStep = Math.min(20, Math.max(4, (topThreshold - clientY) * 0.35));
-              scrollContainerRef.current.scrollTop -= scrollStep;
-            }
-          }
         } else if (draggingItem.type === 'sticker') {
           updateSticker(draggingItem.id, { x: newX, y: newY });
+        }
+
+        // 모바일/태블릿 화면 상·하단 근처로 드래그 시 속지 부드러운 자동 스크롤 (글상자 & 폴라로이드 모두 지원)
+        if ((draggingItem.type === 'text' || draggingItem.isPhoto) && scrollContainerRef.current) {
+          const containerRect = scrollContainerRef.current.getBoundingClientRect();
+          const bottomThreshold = containerRect.bottom - (keyboardOffsetRef.current > 0 ? 85 : 65);
+          const topThreshold = containerRect.top + 40;
+
+          if (clientY > bottomThreshold && clientY < containerRect.bottom + 60) {
+            const scrollStep = Math.min(20, Math.max(4, (clientY - bottomThreshold) * 0.35));
+            scrollContainerRef.current.scrollTop += scrollStep;
+          } else if (clientY < topThreshold && clientY > containerRect.top - 40) {
+            const scrollStep = Math.min(20, Math.max(4, (topThreshold - clientY) * 0.35));
+            scrollContainerRef.current.scrollTop -= scrollStep;
+          }
         }
       }
     };
@@ -3341,8 +3362,9 @@ export default function DiaryCanvas({
           const stickerZIndex = typeof sticker.layerOrder === 'number' ? sticker.layerOrder : idx + 1;
 
           const effectiveX = isPhoto ? photoLayout.effectiveX : (sticker.x || 0);
+          const effectiveY = isPhoto ? photoLayout.effectiveY : (sticker.y || 0);
           const leftPercent = (effectiveX / CANONICAL_WIDTH) * 100;
-          const topPx = Math.round((sticker.y || 0) * scaleRatio);
+          const topPx = Math.round(effectiveY * scaleRatio);
           const basePixelW = isTape ? 112 : isPhoto ? POLAROID_OUTER_CANONICAL_W : 56;
           const scaledPixelW = isPhoto
             ? Math.max(160, Math.round(paperWidth || (CANONICAL_WIDTH * scaleRatio)))
@@ -3354,11 +3376,17 @@ export default function DiaryCanvas({
               data-object-box="true"
               onPointerDown={(e) => {
                 if (isViewMode) return;
-                handleItemDragStart(e, 'sticker', sticker.id, effectiveX, sticker.y);
+                handleItemDragStart(e, 'sticker', sticker.id, effectiveX, effectiveY, {
+                  isPhoto,
+                  scale: stickerScale,
+                });
               }}
               onTouchStart={(e) => {
                 if (isViewMode) return;
-                handleItemDragStart(e, 'sticker', sticker.id, effectiveX, sticker.y);
+                handleItemDragStart(e, 'sticker', sticker.id, effectiveX, effectiveY, {
+                  isPhoto,
+                  scale: stickerScale,
+                });
               }}
               onClick={(e) => {
                 if (isViewMode) return;

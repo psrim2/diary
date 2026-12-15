@@ -149,9 +149,8 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
         ? Math.min(28, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH)
         : Math.min(56, typeof sticker.height === 'number' && sticker.height > 0 ? sticker.height : defaultH);
       const scale = isPhoto ? photoLayout.effectiveScale : (sticker.scale || 1);
-      // transform-origin: center center 확대이므로 실제 시각적 상단/하단 좌표 계산
-      const visualTop = (sticker.y || 0) + (baseH - baseH * scale) / 2;
-      const bottom = (sticker.y || 0) + (baseH + baseH * scale) / 2;
+      const visualTop = isPhoto ? photoLayout.visualTop : (sticker.y || 0) + (baseH - baseH * scale) / 2;
+      const bottom = isPhoto ? photoLayout.visualBottom : (sticker.y || 0) + (baseH + baseH * scale) / 2;
       if (visualTop < nonTextMinY) nonTextMinY = visualTop;
       if (bottom > nonTextMaxY) nonTextMaxY = bottom;
     });
@@ -687,6 +686,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                 const isPhotoCard = sticker.isPhoto || sticker.type === 'photo';
                 const photoCardLayout = isPhotoCard ? normalizePhotoLayout(sticker, 360) : null;
                 const cardLeftX = isPhotoCard ? photoCardLayout.effectiveX : (sticker.x || 0);
+                const cardTopY = isPhotoCard ? photoCardLayout.effectiveY : (sticker.y || 0);
                 const cardScale = isPhotoCard ? photoCardLayout.effectiveScale : (sticker.scale || 1);
                 return (
                 <div
@@ -694,7 +694,7 @@ function DiaryCard({ diary, onSelect, onDelete, isSelected, isSwipeOpen, onSwipe
                   style={{
                     position: 'absolute',
                     left: `${cardLeftX}px`,
-                    top: `${sticker.y || 0}px`,
+                    top: `${cardTopY}px`,
                     zIndex: typeof sticker.layerOrder === 'number' ? sticker.layerOrder : idx + 1,
                     transform: `rotate(${sticker.rotation || 0}deg) scale(${cardScale})`,
                     transformOrigin: 'center center',
