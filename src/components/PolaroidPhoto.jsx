@@ -1,14 +1,19 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { getFontLetterSpacing } from '../constants';
+import {
+  POLAROID_APPLIED_FILTER_PARAMS,
+  getCachedFilteredPolaroidUrl,
+  renderPolaroidFilteredDataUrl,
+} from '../utils/polaroidFilterEngine';
 
-export const POLAROID_OUTER_CANONICAL_W = 342; // 캔버스 가로(360)의 95%
-export const POLAROID_OUTER_CANONICAL_H = 401;
-export const POLAROID_CENTERED_CANONICAL_X = 9; // 좌우 각 2.5% 여백 중앙 정렬
+export const POLAROID_OUTER_CANONICAL_W = 360; // 캔버스 가로(360)에 100% 꽉 차도록 설정 (좌우 마진 0)
+export const POLAROID_OUTER_CANONICAL_H = 422;
+export const POLAROID_CENTERED_CANONICAL_X = 0; // 좌우 마진 없음
 
 /**
- * 구버전(168~184px 기준)으로 업로드되어 확대(scale > 1) 저장된 폴라로이드 사진을 포함해
- * 모든 사진의 실제 표시 배율/X좌표가 캔버스 가로 95%(342px) 이내로 자연스럽게 표시되도록 정규화
+ * 구버전(168~184px / 342px 기준)으로 저장된 폴라로이드 사진을 포함해
+ * 모든 사진의 실제 표시 배율/X좌표가 캔버스 가로 100%(360px)에 딱 맞게 표시되도록 정규화
  */
 export function normalizePhotoLayout(sticker, canonicalWidth = 360) {
   const rawScale = typeof sticker?.scale === 'number' && sticker.scale > 0 ? sticker.scale : 1;
@@ -16,11 +21,9 @@ export function normalizePhotoLayout(sticker, canonicalWidth = 360) {
 
   let effectiveScale = rawScale;
   if (storedWidth > 0 && storedWidth < 300) {
-    // 구버전(168/184px)에서 사용자가 확대해 둔 경우 이전 시각적 폭을 새 342px 기준으로 환산 (최대 1 = 95%)
     const prevVisualW = storedWidth * rawScale;
     effectiveScale = Math.min(1, Math.max(0.35, Number((prevVisualW / POLAROID_OUTER_CANONICAL_W).toFixed(3))));
   } else if (rawScale > 1) {
-    // 95% 기본 폭을 초과해 화면 밖으로 커지는 현상 방지
     effectiveScale = 1;
   }
 
@@ -28,13 +31,12 @@ export function normalizePhotoLayout(sticker, canonicalWidth = 360) {
   const renderedH = POLAROID_OUTER_CANONICAL_H * effectiveScale;
 
   let effectiveX = typeof sticker?.x === 'number' ? sticker.x : POLAROID_CENTERED_CANONICAL_X;
-  if (storedWidth > 0 && storedWidth < 300) {
-    // transform-origin: center center 기준 unscaled 좌표를 중앙(9px)에 두면 어떤 scale(<=1)에서도 정확히 가로 중앙 정렬됨
-    effectiveX = POLAROID_CENTERED_CANONICAL_X;
-  } else if (effectiveScale === 1 && (effectiveX === 0 || storedWidth !== POLAROID_OUTER_CANONICAL_W)) {
-    effectiveX = POLAROID_CENTERED_CANONICAL_X;
+  if (effectiveScale === 1) {
+    // 기본 배율(1)에서는 좌우 여백 없이 캔버스에 100% 꽉 채움
+    effectiveX = 0;
+  } else if (storedWidth > 0 && storedWidth < 300) {
+    effectiveX = 0;
   } else {
-    // transform-origin: center center 기준 실제 시각적 좌우 경계가 캔버스 [0, canonicalWidth] 안에 머물도록 클램프
     const halfShrinkOffset = (POLAROID_OUTER_CANONICAL_W * (1 - effectiveScale)) / 2;
     const minLeft = -halfShrinkOffset;
     const maxLeft = canonicalWidth - POLAROID_OUTER_CANONICAL_W + halfShrinkOffset;
@@ -71,7 +73,6 @@ function fitTextToMaxWidth(text, fontWeight, fontSizePx, fontFamily, maxWidthPx)
   if (measureTextWidthPx(text, fontWeight, fontSizePx, fontFamily) <= maxWidthPx) {
     return text;
   }
-  // 서로게이트 페어(이모지)를 깨지 않도록 Array.from 사용
   const chars = Array.from(text);
   let fitted = '';
   for (const ch of chars) {
@@ -86,9 +87,9 @@ function fitTextToMaxWidth(text, fontWeight, fontSizePx, fontFamily, maxWidthPx)
 
 /**
  * 폴라로이드 사진 프레임 컴포넌트 (v2.0)
- * - 캔버스 가로 95%(기준 342px) 중앙 배치, 배경 #FEFEFE, 1px rgba(0,0,0,0.1) 테두리, 라운딩 없음
- * - 빈티지 색감 필터(낮은 대비 + 따뜻한 세피아/옐로우 틴트) + 맨 끝쪽 비네팅 + 미세 필름 그레인
- * - 하단 여백: 최초 '텍스트 입력 하세요' 안내, 가로 폭에 맞춰 글자수 실시간 제한('...' 말줄임 없음)
+ * - 캔버스 가로 100%(기준 360px, 좌우 마진 0), 배경 #FEFEFE, 1px rgba(0,0,0,0.1) 테두리, 라운딩 없음
+ * - HTML5 Canvas 픽셀 필터 엔진(POLAROID_APPLIED_FILTER_PARAMS)으로 튜닝된 빈티지 필름 색감 자동 적용
+ * - 하단 여백: 최초 '텍스트 입력 하세요' 안내, 기본 우측정렬, 가로 폭 기준 글자수 제한
  */
 export default function PolaroidPhoto({
   src,
@@ -109,9 +110,10 @@ export default function PolaroidPhoto({
   onLoad,
 }) {
   const safeScale = scaleRatio > 0 ? scaleRatio : 1;
-  const sidePad = Math.max(8, Math.round(13 * safeScale));
-  const innerWidthPx = Math.max(80, Math.round(outerWidthPx) - sidePad * 2);
-  const chinHeight = Math.max(42, Math.round(72 * safeScale));
+  const sidePad = Math.max(8, Math.round(14 * safeScale));
+  // border-box(좌우 1px 보더 총 2px)를 고려해 내부 정사각형 사진 창이 좌우 정확히 대칭되도록 계산
+  const innerWidthPx = Math.max(80, Math.round(outerWidthPx) - sidePad * 2 - 2);
+  const chinHeight = Math.max(44, Math.round(76 * safeScale));
   const scaledFontSize = Math.max(10, Math.round((captionFontSize || 18) * safeScale));
   const resolvedFontWeight =
     captionFontWeight ||
@@ -122,12 +124,38 @@ export default function PolaroidPhoto({
 
   const hasCaptionText = Boolean(caption && caption.trim().length > 0);
 
+  // Canvas 필터 렌더링 결과 URL (캐시 히트 시 0ms 동기 적용)
+  const [filteredSrc, setFilteredSrc] = useState(
+    () => getCachedFilteredPolaroidUrl(src, POLAROID_APPLIED_FILTER_PARAMS) || src
+  );
+
+  useEffect(() => {
+    if (!src) {
+      setFilteredSrc('');
+      return;
+    }
+    const cached = getCachedFilteredPolaroidUrl(src, POLAROID_APPLIED_FILTER_PARAMS);
+    if (cached) {
+      setFilteredSrc(cached);
+      return;
+    }
+    let cancelled = false;
+    setFilteredSrc(src);
+    renderPolaroidFilteredDataUrl(src, POLAROID_APPLIED_FILTER_PARAMS, 720).then((resultUrl) => {
+      if (!cancelled && resultUrl) {
+        setFilteredSrc(resultUrl);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
   const [isEditingCaption, setIsEditingCaption] = useState(false);
   const inputRef = useRef(null);
   const chinRef = useRef(null);
   const isComposingRef = useRef(false);
 
-  // 뷰 모드로 전환되거나 편집 불가 상태가 되면 인라인 입력 종료
   useEffect(() => {
     if ((!editable || isViewMode) && isEditingCaption) {
       setIsEditingCaption(false);
@@ -136,7 +164,6 @@ export default function PolaroidPhoto({
 
   const applyWidthLimitedCaption = useCallback(
     (rawVal, isComposing = false) => {
-      // 삭제(길이가 줄어드는 경우)는 항상 허용
       if (rawVal.length <= (caption || '').length) {
         onChangeCaption?.(rawVal);
         return;
@@ -155,7 +182,6 @@ export default function PolaroidPhoto({
       }
 
       if (isComposing) {
-        // 한글 조합 중에는 현재 조합 글자를 제외한 앞부분이 이미 한계를 넘었을 때만 차단
         const chars = Array.from(rawVal);
         const prefix = chars.slice(0, -1).join('');
         const prefixWidth = measureTextWidthPx(
@@ -204,7 +230,6 @@ export default function PolaroidPhoto({
   };
 
   const handleInputBlur = () => {
-    // 조합 종료 직후 가로 폭 초과 글자가 남아 있다면 최종 보정
     if (caption) {
       const fitted = fitTextToMaxWidth(
         caption,
@@ -217,7 +242,6 @@ export default function PolaroidPhoto({
         onChangeCaption?.(fitted);
       }
     }
-    // 하단 사진 툴바의 폰트/크기/정렬 조작으로 포커스가 잠시 이동한 경우는 즉시 편집 종료/복원 보류
     setTimeout(() => {
       const activeEl = document.activeElement;
       if (activeEl && activeEl.closest?.('.editor-photo-sub-controls')) {
@@ -242,7 +266,7 @@ export default function PolaroidPhoto({
       }}
       className="diary-photo-frame diary-photo-polaroid select-none"
     >
-      {/* 정사각형 사진 영역 + 빈티지 필름 필터 / 틴트 / 끝쪽 비네팅 / 그레인 (라운딩 없음) */}
+      {/* 정사각형 사진 영역 (HTML5 Canvas 튜닝 필터 정확 적용, 라운딩 없음) */}
       <div
         style={{
           width: `${innerWidthPx}px`,
@@ -251,7 +275,7 @@ export default function PolaroidPhoto({
         className="diary-photo-window relative overflow-hidden bg-[#eae4da]"
       >
         <img
-          src={src}
+          src={filteredSrc || src}
           alt={alt}
           draggable={false}
           decoding="sync"
@@ -259,12 +283,6 @@ export default function PolaroidPhoto({
           onLoad={onLoad}
           className="diary-photo-img w-full h-full object-cover select-none pointer-events-none block rounded-none"
         />
-        {/* 따뜻한 옐로우/크림 필름 틴트 레이어 */}
-        <div aria-hidden="true" className="diary-photo-tint pointer-events-none absolute inset-0" />
-        {/* 사진 맨 끝쪽(가장자리·모서리) 비네팅 레이어 */}
-        <div aria-hidden="true" className="diary-photo-vignette pointer-events-none absolute inset-0" />
-        {/* 미세한 아날로그 필름 그레인(노이즈) 레이어 */}
-        <div aria-hidden="true" className="diary-photo-grain pointer-events-none absolute inset-0" />
       </div>
 
       {/* 하단 넓은 여백: 최초 '텍스트 입력 하세요' -> 클릭 시 가로 폭에 맞춘 글자수 제한 인라인 입력 */}

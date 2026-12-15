@@ -1832,9 +1832,9 @@ export default function DiaryCanvas({
       const compressed = await compressDiaryPhoto(file);
       const uploaded = await uploadDiaryPhoto(user?.uid, compressed.blob, compressed.dataUrl);
 
-      const PHOTO_OUTER_W = POLAROID_OUTER_CANONICAL_W; // 캔버스 가로의 95% (342)
-      const PHOTO_OUTER_H = POLAROID_OUTER_CANONICAL_H; // 비율 약 1 : 1.17 (401)
-      const PHOTO_CENTER_X = POLAROID_CENTERED_CANONICAL_X; // 중앙 정렬 (9)
+      const PHOTO_OUTER_W = POLAROID_OUTER_CANONICAL_W; // 캔버스 가로 100% 꽉 채움 (360)
+      const PHOTO_OUTER_H = POLAROID_OUTER_CANONICAL_H; // 비율 약 1 : 1.17 (422)
+      const PHOTO_CENTER_X = POLAROID_CENTERED_CANONICAL_X; // 좌우 마진 0 (0)
 
       // 사용자 지정 기본 글꼴 & 크기 반영
       const defaultCaptionFontFamily = editorPrefs?.defaultFontFamily || "'Paperlogy', sans-serif";
@@ -3302,7 +3302,7 @@ export default function DiaryCanvas({
           const topPx = Math.round((sticker.y || 0) * scaleRatio);
           const basePixelW = isTape ? 112 : isPhoto ? POLAROID_OUTER_CANONICAL_W : 56;
           const scaledPixelW = isPhoto
-            ? Math.max(160, Math.round((paperWidth || (CANONICAL_WIDTH * scaleRatio)) * 0.95))
+            ? Math.max(160, Math.round(paperWidth || (CANONICAL_WIDTH * scaleRatio)))
             : Math.max(24, Math.round(basePixelW * scaleRatio));
 
           return (

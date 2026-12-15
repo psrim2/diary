@@ -17,6 +17,18 @@ export const DEFAULT_FILTER_PARAMS = {
   grain: 0,
 };
 
+// 개발자 튜닝 화면(#filter-tuner)에서 최종 확정된 폴라로이드 전용 색감 필터 수치
+export const POLAROID_APPLIED_FILTER_PARAMS = {
+  brightness: 17,
+  contrast: 70,
+  saturation: 24,
+  temperature: -15,
+  tint: 12,
+  fade: 100,
+  vignette: 100,
+  grain: 66,
+};
+
 export const FILTER_SLIDER_SPECS = [
   {
     key: 'brightness',
@@ -481,5 +493,97 @@ export function renderFilteredToCanvas(canvas, buffer, params = DEFAULT_FILTER_P
     ctx.fillStyle = grad;
     ctx.fillRect(-cx, -cy / aspectY, width, height / aspectY);
     ctx.restore();
+  }
+}
+
+// ==============================================================================
+// 실서비스 폴라로이드용 정사각형 Canvas 필터 렌더링 + 인메모리 캐시
+// - 원본 imageUrl은 그대로 보존(달력·썸네일 원형 크롭의 원본 밝은 컬러 100% 유지)
+// - 폴라로이드 프레임 내부에서만 튜닝된 Canvas 필터 결과를 0ms 캐시로 렌더링
+// ==============================================================================
+const filteredPolaroidCache = new Map();
+const MAX_FILTERED_CACHE_ITEMS = 40;
+
+function makeFilteredCacheKey(src, params, size) {
+  return `${size}|${params.brightness},${params.contrast},${params.saturation},${params.temperature},${params.tint},${params.fade},${params.vignette},${params.grain}|${src}`;
+}
+
+export function getCachedFilteredPolaroidUrl(src, params = POLAROID_APPLIED_FILTER_PARAMS, size = 720) {
+  if (!src) return null;
+  const key = makeFilteredCacheKey(src, params, size);
+  return filteredPolaroidCache.get(key) || null;
+}
+
+function loadImageForCanvas(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err || new Error('이미지 로드 실패'));
+    img.src = src;
+  });
+}
+
+/**
+ * 이미지 URL(Data URL 또는 Storage URL)을 1:1 정사각형 중앙 크롭 후
+ * POLAROID_APPLIED_FILTER_PARAMS로 Canvas 픽셀 필터링한 Data URL 반환 (캐시 적용)
+ */
+export async function renderPolaroidFilteredDataUrl(
+  src,
+  params = POLAROID_APPLIED_FILTER_PARAMS,
+  targetSize = 720
+) {
+  if (!src || typeof document === 'undefined') return src;
+
+  const key = makeFilteredCacheKey(src, params, targetSize);
+  const cached = filteredPolaroidCache.get(key);
+  if (cached) return cached;
+
+  try {
+    const img = await loadImageForCanvas(src);
+    const natW = img.naturalWidth || img.width || 1;
+    const natH = img.naturalHeight || img.height || 1;
+
+    // 1:1 정사각형 중앙 크롭 -> 비네팅이 폴라로이드 4변 끝쪽에 정확히 대칭 적용됨
+    const cropSide = Math.min(natW, natH);
+    const sx = Math.floor((natW - cropSide) / 2);
+    const sy = Math.floor((natH - cropSide) / 2);
+    const outSize = Math.min(targetSize, Math.max(320, cropSide));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = outSize;
+    canvas.height = outSize;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return src;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, outSize, outSize);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, sx, sy, cropSide, cropSide, 0, 0, outSize, outSize);
+
+    const imgData = ctx.getImageData(0, 0, outSize, outSize);
+    const buffer = {
+      width: outSize,
+      height: outSize,
+      sourceData: new Uint8ClampedArray(imgData.data),
+      grainNoise: buildGrainBuffer(outSize * outSize),
+      _outputImageData: imgData,
+    };
+
+    renderFilteredToCanvas(canvas, buffer, params, false);
+    const filteredDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+
+    if (filteredPolaroidCache.size >= MAX_FILTERED_CACHE_ITEMS) {
+      const oldestKey = filteredPolaroidCache.keys().next().value;
+      if (oldestKey) filteredPolaroidCache.delete(oldestKey);
+    }
+    filteredPolaroidCache.set(key, filteredDataUrl);
+    return filteredDataUrl;
+  } catch (err) {
+    console.warn('[PolaroidFilter] Canvas 필터 처리 폴백(원본 표시):', err?.message || err);
+    return src;
   }
 }

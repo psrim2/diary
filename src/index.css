@@ -362,9 +362,9 @@ canvas {
   box-shadow: none;
 }
 
-/* 빈티지 색감 필터: 대비 살짝 낮춤 + 따뜻한 세피아/옐로우 틴트 */
+/* 폴라로이드 이미지 (색감/페이드/비네팅/그레인은 polaroidFilterEngine HTML5 Canvas에서 직접 정확 적용) */
 .diary-photo-img {
-  filter: contrast(0.90) saturate(0.86) sepia(0.20) brightness(1.03);
+  filter: none;
 }
 
 /* 따뜻한 옐로우/크림 필름 틴트 워시 */
