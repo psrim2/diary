@@ -440,6 +440,7 @@ export default function DiaryCanvas({
 
   // 사진 첨부(최대 1장) 네이티브 선택 인풋(사진 보관함/사진 찍기/파일 선택) 및 업로드 상태
   const galleryInputRef = useRef(null);
+  const photoBtnRef = useRef(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   // 모달 상태
@@ -3559,6 +3560,12 @@ export default function DiaryCanvas({
           type="file"
           accept="image/*"
           onChange={handlePhotoFileSelected}
+          onCancel={() => {
+            photoBtnRef.current?.blur();
+            if (!existingPhoto && !isUploadingPhoto && activeToolMode === 'photo') {
+              setActiveToolMode(getDefaultToolMode());
+            }
+          }}
           className="hidden"
           aria-label="사진 불러오기"
         />
@@ -3985,7 +3992,8 @@ export default function DiaryCanvas({
             {/* 1. 타이핑 아이콘 (Type) */}
             <button
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                e.currentTarget.blur();
                 setSelectedStickerId(null);
                 if (activeToolMode !== 'text') {
                   setActiveToolMode('text');
@@ -3998,10 +4006,10 @@ export default function DiaryCanvas({
                   handleAddTextBlock();
                 }
               }}
-              className={`p-1.5 rounded-full transition-all ${
+              className={`p-1.5 rounded-full transition-all outline-none [-webkit-tap-highlight-color:transparent] ${
                 activeToolMode === 'text'
                   ? 'text-black scale-110 font-bold'
-                  : 'text-neutral-400 hover:text-neutral-700'
+                  : 'text-neutral-400 [@media(hover:hover)]:hover:text-neutral-700'
               }`}
               title="새 글상자 작성"
             >
@@ -4010,15 +4018,17 @@ export default function DiaryCanvas({
 
             {/* 2. 손글씨/펜 아이콘 (PenTool) */}
             <button
-              onClick={() => {
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
                 setSelectedStickerId(null);
                 setSelectedTextId(null);
                 setActiveToolMode(activeToolMode === 'pen' ? 'none' : 'pen');
               }}
-              className={`p-1.5 rounded-full transition-all ${
+              className={`p-1.5 rounded-full transition-all outline-none [-webkit-tap-highlight-color:transparent] ${
                 activeToolMode === 'pen'
                   ? 'text-black scale-110'
-                  : 'text-neutral-400 hover:text-neutral-700'
+                  : 'text-neutral-400 [@media(hover:hover)]:hover:text-neutral-700'
               }`}
               title="손글씨/펜"
             >
@@ -4027,8 +4037,11 @@ export default function DiaryCanvas({
 
             {/* 2.5. 사진 첨부 아이콘 (ImagePlus - 최대 1장, 미첨부 시 네이티브 3종 메뉴 바로 실행) */}
             <button
+              ref={photoBtnRef}
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                // iOS/모바일에서 파일 선택창 X(취소) 복귀 시 버튼 :focus/:hover 잔상으로 진한 블랙처럼 보이는 현상 방지
+                e.currentTarget.blur();
                 triggerHaptic('light');
                 setSelectedTextId(null);
                 if (!existingPhoto) {
@@ -4040,14 +4053,17 @@ export default function DiaryCanvas({
                   setSelectedStickerId(existingPhoto.id);
                 }
               }}
-              className={`editor-menu-photo-btn relative p-1.5 rounded-full transition-all cursor-pointer ${
-                activeToolMode === 'photo'
+              className={`editor-menu-photo-btn relative p-1.5 rounded-full transition-all cursor-pointer outline-none [-webkit-tap-highlight-color:transparent] ${
+                activeToolMode === 'photo' && (Boolean(existingPhoto) || isUploadingPhoto)
                   ? 'text-black scale-110'
-                  : 'text-neutral-400 hover:text-neutral-700'
+                  : 'text-neutral-400 [@media(hover:hover)]:hover:text-neutral-700'
               }`}
               title={existingPhoto ? '사진 관리 (1/1장)' : '사진 추가 (최대 1장)'}
             >
-              <ImagePlus className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={activeToolMode === 'photo' ? 2.6 : 2} />
+              <ImagePlus
+                className="w-5 h-5 sm:w-6 sm:h-6"
+                strokeWidth={activeToolMode === 'photo' && (Boolean(existingPhoto) || isUploadingPhoto) ? 2.6 : 2}
+              />
               {existingPhoto && (
                 <span
                   aria-hidden="true"
@@ -4058,15 +4074,17 @@ export default function DiaryCanvas({
 
             {/* 3. 스티커 아이콘 (Sparkles) */}
             <button
-              onClick={() => {
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
                 setSelectedTextId(null);
                 setActiveToolMode('sticker');
                 setIsStickerPaletteOpen(true);
               }}
-              className={`p-1.5 rounded-full transition-all ${
+              className={`p-1.5 rounded-full transition-all outline-none [-webkit-tap-highlight-color:transparent] ${
                 activeToolMode === 'sticker' || isStickerPaletteOpen
                   ? 'text-black scale-110'
-                  : 'text-neutral-400 hover:text-neutral-700'
+                  : 'text-neutral-400 [@media(hover:hover)]:hover:text-neutral-700'
               }`}
               title="스티커 꾸미기"
             >
@@ -4075,15 +4093,17 @@ export default function DiaryCanvas({
 
             {/* 4. 속지 아이콘 (LayoutGrid) */}
             <button
-              onClick={() => {
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
                 setSelectedStickerId(null);
                 setSelectedTextId(null);
                 setActiveToolMode(activeToolMode === 'paper' ? 'none' : 'paper');
               }}
-              className={`p-1.5 rounded-full transition-all ${
+              className={`p-1.5 rounded-full transition-all outline-none [-webkit-tap-highlight-color:transparent] ${
                 activeToolMode === 'paper'
                   ? 'text-black scale-110'
-                  : 'text-neutral-400 hover:text-neutral-700'
+                  : 'text-neutral-400 [@media(hover:hover)]:hover:text-neutral-700'
               }`}
               title="속지 설정"
             >
@@ -4092,8 +4112,12 @@ export default function DiaryCanvas({
 
             {/* 5. 일기 삭제 휴지통 아이콘 (Trash2) */}
             <button
-              onClick={() => setIsDeleteModalOpen(true)}
-              className="p-1.5 rounded-full transition-all text-neutral-400 hover:text-red-500 active:scale-95"
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setIsDeleteModalOpen(true);
+              }}
+              className="p-1.5 rounded-full transition-all outline-none [-webkit-tap-highlight-color:transparent] text-neutral-400 [@media(hover:hover)]:hover:text-red-500 active:scale-95"
               title="일기 삭제"
             >
               <Trash2 className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={2} />
