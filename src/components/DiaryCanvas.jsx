@@ -555,11 +555,15 @@ export default function DiaryCanvas({
     }
   }, [activeToolMode]);
 
-  // 펜 드로잉 & 컬러 (만년필 기본 굵기: 2.2)
+  // 펜 드로잉 & 컬러 (만년필 기본 굵기: 2.2 - 글상자 색상과 완전히 독립 관리)
   const [activePenTool, setActivePenTool] = useState('pen');
   const [penColor, setPenColor] = useState('#111111');
-  const [customColor, setCustomColor] = useState('#d97706'); // 사용자가 컬러 피커로 고른 커스텀 색상
+  const [customColor, setCustomColor] = useState('#d97706'); // 펜 전용 컬러 피커 색상
   const [penSize, setPenSize] = useState(2.2);
+
+  // 글상자 전용 텍스트 컬러 (만년필 컬러와 완전히 독립)
+  const [textColor, setTextColor] = useState('#111111');
+  const [textCustomColor, setTextCustomColor] = useState('#d97706');
   const [strokesHistory, setStrokesHistory] = useState(initialNormalized.strokes);
   const [historyIndex, setHistoryIndex] = useState(
     initialNormalized.strokes.length ? initialNormalized.strokes.length - 1 : -1
@@ -642,6 +646,7 @@ export default function DiaryCanvas({
 
   // 컬러 피커 인풋 레퍼런스
   const colorPickerInputRef = useRef(null);
+  const textColorPickerInputRef = useRef(null);
 
   // 레퍼런스
   const editorRootRef = useRef(null);
@@ -1572,12 +1577,25 @@ export default function DiaryCanvas({
     }
   };
 
-  // 컬러 피커에서 새 색상 선택 시
-  // (기존 프리셋들은 전혀 변경하지 않고, 오직 customColor와 penColor만 갱신)
+  // 펜 컬러 피커에서 새 색상 선택 시 (펜 전용 - 글상자 색상에 영향 없음)
   const handleCustomColorChange = (e) => {
     const selectedHex = e.target.value;
     setCustomColor(selectedHex);
     setPenColor(selectedHex);
+  };
+
+  // 글상자 전용 텍스트 컬러 선택 (만년필 컬러와 완전히 독립)
+  const handleSelectTextColor = (selectedHex) => {
+    setTextColor(selectedHex);
+    if (selectedTextId) {
+      updateTextBlock(selectedTextId, { color: selectedHex });
+    }
+  };
+
+  const handleTextCustomColorChange = (e) => {
+    const selectedHex = e.target.value;
+    setTextCustomColor(selectedHex);
+    handleSelectTextColor(selectedHex);
   };
 
   // 텍스트 블록 생성 (드로잉이 있다면 드로잉이 끝나는 Y축 시점에 생성, 기본 폰트: 16px, 가로: 100%)
@@ -1619,7 +1637,7 @@ export default function DiaryCanvas({
       const cleanedBlocks = textBlocks.filter(
         tb => tb.id === existingEmptyBlock.id || (tb.text && tb.text.trim().length > 0)
       );
-      const nextColor = penColor && existingEmptyBlock.color !== penColor ? penColor : existingEmptyBlock.color;
+      const nextColor = textColor && existingEmptyBlock.color !== textColor ? textColor : existingEmptyBlock.color;
       const minBelowPhotoY = maxPhotoBottomY > 0 ? Math.ceil(maxPhotoBottomY + 14) : 0;
       const resolvedEmptyY =
         minBelowPhotoY > 0 && (existingEmptyBlock.y || 0) < minBelowPhotoY
@@ -1744,7 +1762,7 @@ export default function DiaryCanvas({
       fontFamily: resolvedFontFamily,
       fontWeight: resolvedFontWeight,
       fontSize: resolvedFontSize,
-      color: penColor || '#111111',
+      color: textColor || '#111111',
       textAlign: 'left',
       x: 0,
       y: newY,
@@ -3786,9 +3804,9 @@ export default function DiaryCanvas({
             </div>
           )}
 
-          {/* 타이핑 모드 상세 컨트롤 */}
+          {/* 타이핑 모드 상세 컨트롤 (글상자 전용 서체/크기/정렬/색상 - 만년필 색상과 완전 독립) */}
           {activeToolMode === 'text' && (
-            <div className="flex items-center justify-between w-full gap-1.5 animate-fadeIn text-xs sm:text-sm">
+            <div className="editor-text-sub-controls flex flex-col w-full gap-1.5 animate-fadeIn text-xs sm:text-sm">
               {!selectedText ? (
                 /* 글상자가 선택되지 않은 기본 상태: flex-1로 가로 전체 확장되는 블랙 버튼 */
                 <button
@@ -3800,86 +3818,179 @@ export default function DiaryCanvas({
                   <Plus className="w-4 h-4 stroke-[2.5]" />
                   <span>글상자 추가</span>
                 </button>
-              ) : (
-                /* 글상자가 선택된 편집 상태: 서체/크기/정렬/삭제 툴바 + 블랙 + 추가 버튼 */
-                <div className="flex items-center justify-between w-full space-x-1.5 overflow-x-auto no-scrollbar">
-                  <button
-                    type="button"
-                    onClick={handleAddTextBlock}
-                    className="w-8 h-8 rounded-xl bg-black text-white hover:bg-neutral-800 active:scale-95 transition shadow-2xs flex items-center justify-center shrink-0 cursor-pointer"
-                    title="새 글상자 추가"
-                  >
-                    <Plus className="w-4 h-4 stroke-[2.5]" />
-                  </button>
+              ) : (() => {
+                const activeTextHex = (selectedText.color || textColor || '#111111').toLowerCase();
+                return (
+                  <>
+                    {/* 1줄: 서체 / 크기 / 정렬 / 삭제 툴바 + 블랙 + 추가 버튼 */}
+                    <div className="flex items-center justify-between w-full space-x-1.5 overflow-x-auto no-scrollbar">
+                      <button
+                        type="button"
+                        onClick={handleAddTextBlock}
+                        className="w-8 h-8 rounded-xl bg-black text-white hover:bg-neutral-800 active:scale-95 transition shadow-2xs flex items-center justify-center shrink-0 cursor-pointer"
+                        title="새 글상자 추가"
+                      >
+                        <Plus className="w-4 h-4 stroke-[2.5]" />
+                      </button>
 
-                  {/* 폰트 선택 드롭다운 (기본: 페이퍼로지) */}
-                  <select
-                    value={selectedText.fontFamily || "'Paperlogy', sans-serif"}
-                    onChange={(e) => {
-                      const selectedFamily = e.target.value;
-                      const fontObj = FONTS.find(f => f.family === selectedFamily);
-                      updateTextBlock(selectedText.id, { 
-                        fontFamily: selectedFamily,
-                        fontWeight: fontObj?.weight || (selectedFamily.includes('Paperlogy') ? 600 : 'normal')
-                      });
-                    }}
-                    className="bg-white rounded-xl border border-neutral-200/90 px-2 py-1.5 text-xs text-neutral-800 font-medium cursor-pointer shadow-2xs outline-none shrink-0"
-                  >
-                    {FONTS.map(f => (
-                      <option key={f.id} value={f.family}>{f.name}</option>
-                    ))}
-                  </select>
+                      {/* 폰트 선택 드롭다운 (기본: 페이퍼로지) */}
+                      <select
+                        value={selectedText.fontFamily || "'Paperlogy', sans-serif"}
+                        onChange={(e) => {
+                          const selectedFamily = e.target.value;
+                          const fontObj = FONTS.find(f => f.family === selectedFamily);
+                          updateTextBlock(selectedText.id, { 
+                            fontFamily: selectedFamily,
+                            fontWeight: fontObj?.weight || (selectedFamily.includes('Paperlogy') ? 600 : 'normal')
+                          });
+                        }}
+                        className="bg-white rounded-xl border border-neutral-200/90 px-2 py-1.5 text-xs text-neutral-800 font-medium cursor-pointer shadow-2xs outline-none shrink-0"
+                      >
+                        {FONTS.map(f => (
+                          <option key={f.id} value={f.family}>{f.name}</option>
+                        ))}
+                      </select>
 
-                  {/* 폰트 크기 드롭다운 (기본: 18px) */}
-                  <select
-                    value={selectedText.fontSize || 18}
-                    onChange={(e) => updateTextBlock(selectedText.id, { fontSize: Number(e.target.value) })}
-                    className="bg-white rounded-xl border border-neutral-200/90 px-2 py-1.5 text-xs text-neutral-800 font-medium cursor-pointer shadow-2xs outline-none shrink-0"
-                  >
-                    {[12, 14, 16, 18, 20, 24, 28, 32].map(sz => (
-                      <option key={sz} value={sz}>{sz}px</option>
-                    ))}
-                  </select>
+                      {/* 폰트 크기 드롭다운 (기본: 18px) */}
+                      <select
+                        value={selectedText.fontSize || 18}
+                        onChange={(e) => updateTextBlock(selectedText.id, { fontSize: Number(e.target.value) })}
+                        className="bg-white rounded-xl border border-neutral-200/90 px-2 py-1.5 text-xs text-neutral-800 font-medium cursor-pointer shadow-2xs outline-none shrink-0"
+                      >
+                        {[12, 14, 16, 18, 20, 24, 28, 32].map(sz => (
+                          <option key={sz} value={sz}>{sz}px</option>
+                        ))}
+                      </select>
 
-                  {/* 정렬 버튼 그룹 */}
-                  <div className="flex items-center bg-white rounded-xl border border-neutral-200/90 p-0.5 shadow-2xs shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => updateTextBlock(selectedText.id, { textAlign: 'left' })}
-                      className={`p-1.5 rounded-lg transition ${(selectedText.textAlign || 'left') === 'left' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'}`}
-                      title="왼쪽 정렬"
-                    >
-                      <AlignLeft size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateTextBlock(selectedText.id, { textAlign: 'center' })}
-                      className={`p-1.5 rounded-lg transition ${selectedText.textAlign === 'center' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'}`}
-                      title="가운데 정렬"
-                    >
-                      <AlignCenter size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateTextBlock(selectedText.id, { textAlign: 'right' })}
-                      className={`p-1.5 rounded-lg transition ${selectedText.textAlign === 'right' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'}`}
-                      title="오른쪽 정렬"
-                    >
-                      <AlignRight size={14} />
-                    </button>
-                  </div>
+                      {/* 정렬 버튼 그룹 */}
+                      <div className="flex items-center bg-white rounded-xl border border-neutral-200/90 p-0.5 shadow-2xs shrink-0">
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => updateTextBlock(selectedText.id, { textAlign: 'left' })}
+                          className={`p-1.5 rounded-lg transition ${(selectedText.textAlign || 'left') === 'left' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'}`}
+                          title="왼쪽 정렬"
+                        >
+                          <AlignLeft size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => updateTextBlock(selectedText.id, { textAlign: 'center' })}
+                          className={`p-1.5 rounded-lg transition ${selectedText.textAlign === 'center' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'}`}
+                          title="가운데 정렬"
+                        >
+                          <AlignCenter size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => updateTextBlock(selectedText.id, { textAlign: 'right' })}
+                          className={`p-1.5 rounded-lg transition ${selectedText.textAlign === 'right' ? 'bg-black text-white' : 'text-neutral-500 hover:text-black'}`}
+                          title="오른쪽 정렬"
+                        >
+                          <AlignRight size={14} />
+                        </button>
+                      </div>
 
-                  {/* 삭제 버튼 */}
-                  <button
-                    type="button"
-                    onClick={() => deleteTextBlock(selectedText.id)}
-                    className="p-1.5 text-neutral-500 hover:text-red-500 rounded-lg hover:bg-neutral-100 transition shrink-0"
-                    title="글상자 삭제"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              )}
+                      {/* 삭제 버튼 */}
+                      <button
+                        type="button"
+                        onClick={() => deleteTextBlock(selectedText.id)}
+                        className="p-1.5 text-neutral-500 hover:text-red-500 rounded-lg hover:bg-neutral-100 transition shrink-0"
+                        title="글상자 삭제"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+
+                    {/* 2줄: 글상자 전용 컬러 스와치 (만년필 색상과 완전 독립, 키보드 포커스 유지) */}
+                    <div className="editor-text-color-bar flex items-center justify-between pt-1 border-t border-neutral-200/50">
+                      <div className="flex items-center space-x-1 sm:space-x-1.5 overflow-x-auto no-scrollbar py-0.5 w-full">
+                        {FIXED_PRESET_COLORS.map((c) => {
+                          const isSelected = activeTextHex === c.value.toLowerCase();
+                          return (
+                            <button
+                              key={c.value}
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => {
+                                triggerHaptic('light');
+                                handleSelectTextColor(c.value);
+                              }}
+                              data-text-color={c.value}
+                              className={`editor-text-color-swatch w-5 h-5 sm:w-6 sm:h-6 rounded-full shrink-0 flex items-center justify-center p-0.5 box-border transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'border-2 border-black'
+                                  : 'border-2 border-transparent hover:opacity-80'
+                              }`}
+                              title={`글자 색상: ${c.name}`}
+                              aria-label={`글자 색상 ${c.name}`}
+                            >
+                              <span
+                                className={`w-full h-full rounded-full block ${
+                                  c.value === '#ffffff' ? 'border border-neutral-300' : ''
+                                }`}
+                                style={{ backgroundColor: c.value }}
+                              />
+                            </button>
+                          );
+                        })}
+
+                        <div className="w-[1px] h-3.5 bg-neutral-300 shrink-0 mx-0.5" />
+
+                        {/* 글상자 커스텀 컬러 칩 */}
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => {
+                            triggerHaptic('light');
+                            handleSelectTextColor(textCustomColor);
+                          }}
+                          className={`editor-text-custom-color-swatch w-5 h-5 sm:w-6 sm:h-6 rounded-full shrink-0 flex items-center justify-center p-0.5 box-border transition-all cursor-pointer ${
+                            activeTextHex === textCustomColor.toLowerCase()
+                              ? 'border-2 border-black'
+                              : 'border-2 border-transparent hover:opacity-80'
+                          }`}
+                          title={`직접 고른 글자 색상: ${textCustomColor}`}
+                          aria-label="직접 고른 글자 색상"
+                        >
+                          <span
+                            className="w-full h-full rounded-full block shadow-2xs"
+                            style={{ backgroundColor: textCustomColor }}
+                          />
+                        </button>
+
+                        {/* 글상자 무지개 컬러 피커 버튼 */}
+                        <div className="relative flex items-center shrink-0">
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => textColorPickerInputRef.current && textColorPickerInputRef.current.click()}
+                            className="editor-text-color-picker-btn w-5 h-5 sm:w-6 sm:h-6 rounded-full border border-neutral-300 shadow-2xs hover:opacity-80 active:scale-95 transition flex items-center justify-center box-border p-0.5 cursor-pointer"
+                            style={{
+                              background: 'conic-gradient(from 90deg, #ff0000, #ff8000, #ffff00, #00ff00, #00ffff, #0000ff, #8000ff, #ff0080, #ff0000)'
+                            }}
+                            title="글자 색상 직접 선택"
+                            aria-label="글자 색상 직접 선택"
+                          >
+                            <div className="w-1.5 h-1.5 rounded-full bg-white/80" />
+                          </button>
+
+                          <input
+                            ref={textColorPickerInputRef}
+                            type="color"
+                            value={textCustomColor}
+                            onChange={handleTextCustomColorChange}
+                            className="opacity-0 absolute inset-0 w-full h-full cursor-pointer pointer-events-none"
+                            aria-label="글자 색상 선택기"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           )}
 
